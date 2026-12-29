@@ -528,7 +528,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29k-srcfix';
+const APP_VERSION = 'v2026.12.29l-unpair';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -1667,8 +1667,17 @@ function pyApplyPlan(p){
   if(n){ resyncAllSiteDeals(); saveData(); }
   return n;
 }
+// 2026-12-29 短暫有過的配錯：我們這筆在品佑帳本已經有對應（當初帶過去的），卻又被接到品佑自己記的另一筆，結果少一筆。拆開還原，另一筆會照常補進來
+function pyUnpair(dd){
+  const sent={}; (dd.expenses||[]).forEach(e=>{ if(e&&e.payrollId) sent[e.payrollId]=e; }); const back=[];
+  (state.costs||[]).forEach(c=>{ const e=c&&c.pinyouId&&!/^py-/.test(String(c.id))&&sent[c.id]; if(!e||String(e.id)===String(c.pinyouId)) return;
+    back.push('py-'+c.pinyouId); delete c.pinyouId; delete c.lk; delete c.lkSite; c.date=e.date||c.date; c.item=e.item||c.item; });
+  if(back.length){ state.pyRevive=[...new Set([...(state.pyRevive||[]),...back])]; resyncAllSiteDeals(); saveData(); }
+  return back.length;
+}
 function pyRunLink(){
   if(!pyDoc) return;
+  pyUnpair(pyDoc);
   const p=pyBuildPlan(pyDoc); pyPlan=p; pyApplyPlan(p); pyPlan=pyBuildPlan(pyDoc);
   const t=new Date(); pyLinkMsg=`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')} 已核對`+((p.add.length||p.upd.length||p.rm.length||p.adopt.length)?`：${p.adopt.length?`接上 ${p.adopt.length}、`:''}新增 ${p.add.length}、更新 ${p.upd.length}、移除 ${p.rm.length}`:'，沒有變動');
 }
