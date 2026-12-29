@@ -114,7 +114,7 @@
 <nav id="nav"></nav>
 <main id="app"></main>
 <script>
-const APP_VERSION = 'vP2026.12.29g-reimb'; // 版本號顯示在頁首，方便確認拿到新版
+const APP_VERSION = 'vP2026.12.29h-labor'; // 版本號顯示在頁首，方便確認拿到新版
 const LS='pinyou_data_v1';
 // ── 雲端端對端加密（與 payroll／簡化版共用同一組密碼與鑰匙；同網域共用 localStorage，解鎖一次三系統都通）──
 const E2E_SALT='PMENC1|dz-gx-py|2026';
@@ -856,7 +856,7 @@ function viewExp(){
   }).join('');
   const siteOpts=`<option value="">全部案場</option>`+sites.map(s=>`<option ${expFilter===s?'selected':''}>${esc(s)}</option>`).join('');
   const itemOpts=`<option value="">全部項目</option>`+items.map(s=>`<option ${expItemFilter===s?'selected':''}>${esc(s)}</option>`).join('');
-  const prCard=prLinkCardHtml()+rbCardHtml()+prPendingCardHtml();
+  const prCard=prLinkCardHtml()+rbCardHtml()+prFromHtml()+prPendingCardHtml();
   return `${prCard}<div class="card">
     <h2>新增支出</h2>
     <div class="row">
@@ -1775,7 +1775,7 @@ async function prUndoLink(){
   // 拿掉的舊編號有刪除記號，標成「救回」，其他裝置同步時才不會又刪掉
   state.resurrected={ids:[...new Set([...((state.resurrected&&state.resurrected.ids)||[]),...ids])],at:Date.now()};
   const rs=new Set(state.resurrected.ids); state.deletedIds=(state.deletedIds||[]).filter(x=>!rs.has(x));
-  const t=Date.now(), at={...(state.siteMapAt||{})}, m={}; new Set([...Object.keys(state.siteMap||{}),...Object.keys(b.d.siteMap||{})]).forEach(k=>{ m[k]=(b.d.siteMap||{})[k]||''; at[k]=t; });
+  const t=Date.now(), at={...(state.siteMapAt||{})}, m={}; new Set([...Object.keys(state.siteMap||{}),...Object.keys(b.d.siteMap||{})]).forEach(k=>{ m[k]=k.startsWith('rb:')?state.siteMap[k]:((b.d.siteMap||{})[k]||''); at[k]=t; });
   state.siteMap=m; state.siteMapAt=at; state.prAuto=false; state.prAutoAt=t; prFound=null; _prevIds=null; const cur=collectIds(); // 被拿掉的新編號要留刪除記號
   [...ne,...ni].forEach(x=>{ if(!cur.has(x.id)&&!state.deletedIds.includes(x.id)) state.deletedIds.push(x.id); });
   save(); alert('已恢復成連動前的樣子。\n\n請等右上角顯示「已同步」。');
@@ -1793,9 +1793,9 @@ function rbItems(dd){
   const by={}; (dd.sites||[]).forEach(x=>{ if(x&&x.id) by[x.id]=x; });
   return (dd.costs||[]).filter(c=>c&&c.id!=null&&c.reimbursed&&!c.pinyouId&&!/^py-/.test(String(c.id))&&num(c.amount)>0).map(c=>{ let t=by[c.siteId],n=0; while(t&&t.parentSiteId&&by[t.parentSiteId]&&n++<5) t=by[t.parentSiteId];
     const who=({dz:'東澤',gx:'廣昕'})[c.origPayer]||'東澤／廣昕';
-    return t?{id:String(c.id),sid:t.id,psite:t.name,date:c.reimbDate||c.date||'',item:String(c.item||'報銷'),amount:num(c.amount),note:`${who}先付${c.date?' '+c.date:''}，已報銷（PAYROLL）`}:null; }).filter(Boolean);
+    return t?{coop:!!(t.coop||t.type==='合作案'),id:String(c.id),sid:t.id,psite:t.name,date:c.reimbDate||c.date||'',item:String(c.item||'報銷'),amount:num(c.amount),note:`${who}先付${c.date?' '+c.date:''}，已報銷（PAYROLL）`}:null; }).filter(Boolean);
 }
-const rbSite=it=>{ const m=state.siteMap||{}, v=m['rb:'+it.sid]; if(v) return v; return (state.projects||[]).some(p=>String(p.name||'').trim()===it.psite)?it.psite:''; };
+const rbSite=it=>{ const m=state.siteMap||{}, v=m['rb:'+it.sid]; if(v) return v; if(!it.coop) return ''; /* 只有合作案才靠同名自動配；代工案場同名也要先問 */ return (state.projects||[]).some(p=>String(p.name||'').trim()===it.psite)?it.psite:''; };
 function rbBuild(dd){
   const P={add:[],upd:[],adopt:[],rm:[],ask:[],un:{}}, del=new Set(state.deletedIds||[]), gone=new Set(dd.deletedIds||[]), row={}, src={};
   (dd.costs||[]).forEach(c=>{ if(c&&c.id!=null) src[c.id]=c; });
@@ -1803,6 +1803,7 @@ function rbBuild(dd){
   const own=state.expenses.filter(x=>x&&!x.payrollId&&!x.payrollLedgerId&&!isPartnerTx(x)), used=new Set();
   rbItems(dd).forEach(it=>{
     const r=row[it.id], snap=rbSnap(it);
+    if(r&&r.rb&&(state.siteMap||{})['rb:'+it.sid]==='-'){ P.rm.push(r); return; }
     if(r){ if(r.rbOff) return; if(r.rb===undefined){ if(Math.round(num(r.amount))===Math.round(it.amount)) P.adopt.push({r,snap}); else P.ask.push({it,snap,r}); } else if(r.rb!==snap) P.upd.push({r,it,snap}); return; }
     if(del.has('pr-'+it.id+'~x')) return;
     const site=rbSite(it); if(site==='-') return;
@@ -1845,7 +1846,24 @@ function rbCardHtml(){
     ${un.length?`<div style="font-size:13px;font-weight:700;margin:10px 0 4px">這 ${un.length} 個 PAYROLL 案場還沒配對（選一次就好）</div>${un.map(([k,u])=>`<div style="${line}"><span><b>${esc(u.name)}</b>　<span class="sub">${u.n} 筆・${money(u.sum)}</span></span><select data-rbmap="${esc(k)}" style="max-width:230px">${opts}</select></div>`).join('')}`:''}
     ${P.ask.length?`<div style="font-size:13px;font-weight:700;margin:10px 0 4px">要你確認的（${P.ask.length} 筆）</div>${P.ask.map((a,i)=>`<div style="${line}"><span>${a.dup?`<b>${esc(a.site)}</b>　${esc(a.it.item)}　${money(a.it.amount)}（報銷 ${esc(a.it.date)}）<br><span class="sub">跟你自己記的「${esc(a.dup.item||'')}」${esc(a.dup.date||'')} 金額一樣，是同一筆嗎？</span>`:`<b>${esc(a.r.site||'')}</b>　${esc(a.it.item)}<br><span class="sub">以前帶過的 ${money(a.r.amount)}，PAYROLL 現在是 ${money(a.it.amount)}</span>`}</span><span style="display:flex;gap:8px">${a.dup?`<button class="act on" data-rbask="${i}::same">同一筆，不用加</button><button class="act" data-rbask="${i}::add">不同筆，要加</button>`:`<button class="act on" data-rbask="${i}::src">照 PAYROLL</button><button class="act" data-rbask="${i}::keep">保留這裡的</button>`}</span></div>`).join('')}`:''}</div>`;
 }
+// PAYROLL 帶進這本帳的（不分新舊），按案場列出來；只有代工的可以整個拿掉、以後也不抓
+function prFromList(){ const g={}; state.expenses.forEach(x=>{ if(isPrRow(x)&&!isPartnerTx(x)) (g[x.site||'']=g[x.site||'']||[]).push(x); }); return Object.entries(g).sort((a,b)=>b[1].length-a[1].length); }
+function prFromHtml(){ const l=prFromList(); if(!l.length) return ''; const T=a=>a.reduce((t,x)=>t+num(x.amount),0);
+  return `<div class="card"><details id="pr-from"><summary style="cursor:pointer;font-weight:700;font-size:14px">從 PAYROLL 進到這本帳的支出：${l.length} 個案場，${l.reduce((t,x)=>t+x[1].length,0)} 筆</summary><p class="sub" style="margin:6px 0">東澤／廣昕只做代工的案場，他們的人事薪水不是品佑的支出，可以整個移除，以後也不會再抓。</p>${l.map(([n,a])=>`<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span><b>${esc(n)}</b>　${a.length} 筆 ${money(T(a))}</span><button class="act danger" data-prdrop="${esc(n)}">這個案場不要抓，移除…</button></div><div class="sub">${a.slice(0,5).map(x=>`${esc(x.date||'')} ${esc(x.item||'')} ${money(x.amount)}`).join('、')}${a.length>5?'…':''}</div></div>`).join('')}</details></div>`; }
+async function prDropSite(n){
+  if(!prSyncReady()){ alert('請等右上角顯示「已同步」再按。'); return; }
+  if(!rbDoc) await rbLoad(); if(!rbDoc){ alert(rbMsg+'。'); return; }
+  const a=(prFromList().find(x=>x[0]===n)||[])[1]; if(!a) return;
+  if(!confirm(`「${n}」不要抓 PAYROLL 的資料？\n\n移除從 PAYROLL 進來的 ${a.length} 筆，共 ${money(a.reduce((t,x)=>t+num(x.amount),0))}：\n${a.slice(0,8).map(x=>`・${x.date||''}　${x.item||''}　${money(x.amount)}`).join('\n')}${a.length>8?'\n・…':''}\n\n品佑自己記的不動，PAYROLL 那邊也不受影響，以後不會再抓。\n\n按「確定」會先下載一份備份。`)) return;
+  if(!await freshBackup('品佑帳本')){ alert('備份沒有存成功，所以沒有動任何資料。'); return; }
+  const by={}, src={}; (rbDoc.sites||[]).forEach(x=>{ if(x) by[x.id]=x; }); (rbDoc.costs||[]).forEach(c=>{ if(c) src[c.id]=c; });
+  const top=i=>{ let t=by[i],k=0; while(t&&t.parentSiteId&&by[t.parentSiteId]&&k++<5) t=by[t.parentSiteId]; return t&&t.id; };
+  const sids=new Set(a.map(x=>src[x.payrollId]&&top(src[x.payrollId].siteId)).filter(Boolean)); (rbDoc.sites||[]).forEach(s=>{ if(s&&!s.parentSiteId&&String(s.name||'').trim()===n) sids.add(s.id); });
+  const m={...(state.siteMap||{})}, at={...(state.siteMapAt||{})}; sids.forEach(i=>{ m['rb:'+i]='-'; at['rb:'+i]=Date.now(); }); state.siteMap=m; state.siteMapAt=at;
+  const ids=new Set(a.map(x=>x.id)); state.expenses=state.expenses.filter(x=>!ids.has(x.id)); save(); if(state.rbOn) rbRun(); render();
+}
 function bindRb(){
+  document.querySelectorAll('[data-prdrop]').forEach(b=>b.onclick=()=>prDropSite(b.dataset.prdrop));
   const on=(id,f)=>{ const e=document.getElementById(id); if(e) e.onclick=f; };
   on('rb-on',rbEnable); on('rb-now',()=>{ rbMsg='核對中…'; render(); rbCheck().then(()=>render()); });
   on('rb-off',()=>{ if(!confirm('關閉報銷自動進帳？\n\n已經進來的支出會留著，之後的報銷不會再自動進來。')) return; state.rbOn=false; state.rbAt=Date.now(); save(); });

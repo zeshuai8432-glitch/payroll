@@ -528,7 +528,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29m-pypaid';
+const APP_VERSION = 'v2026.12.29n-labor';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -1589,7 +1589,14 @@ function pyPayHtml(){
   return `<details style="margin-top:10px"><summary style="cursor:pointer;font-size:13px;font-weight:600">品佑付給你們的錢，沒有算進成本（${l.length} 筆 ${money(l.reduce((t,x)=>t+x.it.amount,0))}）</summary><p class="sub" style="margin:4px 0">這些已經在 PAYROLL 的請款單裡，再算成本會重複，所以只列出來給你對帳。</p>${Object.keys(g).map(n=>{ const site=state.sites.find(s=>s.id===g[n].sid), a=g[n].rows.reduce((t,x)=>t+x.it.amount,0), b=site?(site.parentSiteId?childWorkBilledForSite(state.sites.find(x=>x.id===site.parentSiteId)||site):childWorkBilledForSite(site)):0;
     return `<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><b>${esc(n)}</b>　品佑記的 ${money(a)}${b?`　｜　樓層已收款請款單 ${money(b)}　｜　${Math.abs(a-b)<1?'相符 ✓':'差 '+money(a-b)}`:''}${g[n].rows.map(x=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>・${esc(x.it.date)}　${esc(x.it.item)}　${money(x.it.amount)}</span><button class="act muted" data-pypay="${esc(x.e.id)}">這筆要算成本</button></div>`).join('')}</div>`; }).join('')}</details>`;
 }
-function pyMapSite(dd,name){
+// 只有合作案才自動抓品佑的支出。代工等其他案場就算同名也不自動抓（品佑的材料不是我們的成本），要使用者說「要抓」才抓
+const pyCoopSite=s=>{ if(!s) return false; const t=s.parentSiteId?(state.sites.find(x=>x.id===s.parentSiteId)||s):s; return !!(t.coop||t.type==='合作案'); };
+function pyMapSite(dd,name){ const id=pyMapRaw(dd,name); if(!id||id==='-') return id; const s=state.sites.find(x=>x.id===id); return pyCoopSite(s)||state.pySiteMap['ok:'+id]==='1'?id:''; }
+// 非合作案、但已經抓了品佑支出進來的案場
+function pyLaborList(){ const g={}; (state.costs||[]).forEach(c=>{ if(!c||!c.pinyouId||c.lkOff||state.pySiteMap['ok:'+c.siteId]==='1') return; const s=state.sites.find(x=>x.id===c.siteId); if(!s||pyCoopSite(s)) return; (g[s.id]=g[s.id]||{s,rows:[]}).rows.push(c); }); return Object.values(g); }
+function pyLaborHtml(){ const l=pyLaborList(); if(!l.length) return '';
+  return `<div style="background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:9px 12px;margin-top:8px;font-size:13px"><b>這 ${l.length} 個案場不是合作案，但有抓品佑的支出進來</b><br>你們只做代工的話，品佑的支出不是你們的成本，要移除，不然利潤會少算。${l.map(({s,rows})=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid rgba(0,0,0,.08)"><span><b>${esc(siteName(s.id))}</b>（${esc(s.type||'未分類')}）　${rows.length} 筆 ${money(pyTot(rows))}</span><span style="display:flex;gap:8px"><button class="act" data-pylabor="${s.id}::no">只有代工，移除</button><button class="act muted" data-pylabor="${s.id}::yes">要抓，留著</button></span></div>`).join('')}</div>`; }
+function pyMapRaw(dd,name){
   const pj=(dd.projects||[]).find(p=>p&&String(p.name||'').trim()===name);
   const m=(pj&&state.pySiteMap['p:'+pj.id])||state.pySiteMap[name];
   if(m==='-') return '-';
@@ -1697,7 +1704,7 @@ async function freshBackup(name){
   try{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'})); a.download=name+'_重新連動前備份_'+new Date().toLocaleDateString('sv')+'.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }catch(e){}
   return ok;
 }
-const pyKeepPay=m=>Object.fromEntries(Object.entries(m||{}).filter(([k])=>/^(pay|new):/.test(k)));
+const pyKeepPay=m=>Object.fromEntries(Object.entries(m||{}).filter(([k])=>/^(pay|new|ok):/.test(k)));
 const pyOldCosts=()=>(state.costs||[]).filter(c=>c&&(c.pinyouId||/^py-/.test(String(c.id))));
 // 清掉以前從品佑帳本帶進來的案場成本，照這次的方式重連。已報銷的留著（刪了報銷紀錄會不見），直接接上連動
 async function pyFreshLink(){
@@ -1737,12 +1744,22 @@ function pyLinkCardHtml(){
   const opts=`<option value="">選案場…</option><option value="-">不用連</option>`+state.sites.slice().sort((a,b)=>siteNameCompare(siteDisplayName(a),siteDisplayName(b))).map(s=>`<option value="${s.id}">${esc(siteDisplayName(s))}</option>`).join('');
   return `<div class="card" style="border-left:3px solid var(--info)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:14px;font-weight:600">🔗 自動抓品佑帳本的支出<span class="tag" style="background:#e3efe9;color:var(--accent)">已開啟</span> <span class="sub" style="margin:0;display:inline">${esc(pyLinkMsg)}</span></div><div style="display:flex;gap:8px">${btn}<button class="act" id="py-fresh" style="height:34px">清掉重連…</button><button class="act muted" id="py-disable" style="height:34px">關閉連動</button></div></div>
     ${un.length?`<div style="font-size:13px;font-weight:600;margin:10px 0 4px">這 ${un.length} 個品佑案場還沒配對（選一次就好）</div>${un.map(n=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(n)}</b>　<span class="sub" style="margin:0;display:inline">${p.unmapped[n].n} 筆・${money(p.unmapped[n].sum)}</span></span><select data-pymap="${esc(n)}" style="max-width:220px">${opts}</select></div>`).join('')}`:''}
-    ${p.review.length?`<div style="font-size:13px;font-weight:600;margin:10px 0 4px">以前帶過、現在兩邊不一樣（${p.review.length} 筆，請選一邊）</div>${p.review.map((r,i)=>`<div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13px"><div><b>${esc(siteName(r.row.siteId))}</b>　${esc(r.row.item||'')}　${esc(r.row.date||'')}</div><div>這裡 ${money(r.row.amount)}　｜　品佑 ${r.gone?'已刪除':money(r.it.amount)}</div><div style="display:flex;gap:8px;margin-top:4px"><button class="act" data-pyrev="${i}::src">${r.gone?'這裡也刪除':'照品佑的'}</button><button class="act muted" data-pyrev="${i}::keep">保留這裡的</button></div></div>`).join('')}`:''}${pyManualHtml(p)}${pyPayHtml()}${backHtml}</div>`;
+    ${p.review.length?`<div style="font-size:13px;font-weight:600;margin:10px 0 4px">以前帶過、現在兩邊不一樣（${p.review.length} 筆，請選一邊）</div>${p.review.map((r,i)=>`<div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13px"><div><b>${esc(siteName(r.row.siteId))}</b>　${esc(r.row.item||'')}　${esc(r.row.date||'')}</div><div>這裡 ${money(r.row.amount)}　｜　品佑 ${r.gone?'已刪除':money(r.it.amount)}</div><div style="display:flex;gap:8px;margin-top:4px"><button class="act" data-pyrev="${i}::src">${r.gone?'這裡也刪除':'照品佑的'}</button><button class="act muted" data-pyrev="${i}::keep">保留這裡的</button></div></div>`).join('')}`:''}${pyLaborHtml()}${pyManualHtml(p)}${pyPayHtml()}${backHtml}</div>`;
 }
 function bindPyLink(){
   const on=(id,f)=>{ const el=document.getElementById(id); if(el) el.onclick=f; };
   on('py-enable',pyEnableLink);
   on('py-fresh',pyFreshLink);
+  document.querySelectorAll('[data-pylabor]').forEach(b=>b.onclick=async()=>{ const [id,h]=b.dataset.pylabor.split('::'), a=pyLaborList().find(x=>x.s.id===id); if(!a) return;
+    if(h==='yes'){ state.pySiteMap['ok:'+id]='1'; saveData(); pyRunLink(); render(); return; }
+    const own=a.rows.filter(c=>!/^py-/.test(String(c.id))), rb=a.rows.filter(c=>c.reimbursed&&!own.includes(c)), del=a.rows.filter(c=>!own.includes(c)&&!rb.includes(c));
+    if(!confirm(`「${siteName(id)}」不要抓品佑的支出？\n\n・移除從品佑帳本抓來的 ${del.length} 筆 ${money(pyTot(del))}${own.length?`\n・你們自己手動記的 ${own.length} 筆 ${money(pyTot(own))} 留著`:''}${rb.length?`\n・按過報銷的 ${rb.length} 筆先留著，要自己看`:''}\n・以後也不會再抓\n\n品佑帳本不受影響。按「確定」會先下載一份備份。`)) return;
+    if(!await freshBackup('PAYROLL')){ alert('備份沒有存成功，所以沒有動。'); return; }
+    const by={}; ((pyDoc&&pyDoc.expenses)||[]).forEach(e=>{ if(e) by[e.id]=String(e.site||'').trim(); });
+    const names=new Set([...a.rows.map(c=>by[c.pinyouId]).filter(Boolean),a.s.name]);
+    names.forEach(n=>{ if(pyMapRaw(pyDoc||{},n)!==id) return; const pj=((pyDoc&&pyDoc.projects)||[]).find(p=>p&&String(p.name||'').trim()===n); state.pySiteMap[pj?'p:'+pj.id:n]='-'; });
+    own.forEach(c=>{ delete c.pinyouId; delete c.lk; delete c.lkSite; }); rb.forEach(c=>{ c.lkOff=true; }); pyRemoveCosts(del);
+    resyncAllSiteDeals(); saveData(); pyRunLink(); render(); });
   document.querySelectorAll('[data-pysame]').forEach(b=>b.onclick=()=>{ const [i,h]=b.dataset.pysame.split('::'), a=pyPlan&&pyPlan.same[+i]; if(!a) return; const c=state.costs.find(y=>y.id===a.c.id); if(!c) return;
     if(h==='same'){ if((c.payer==='dz'||c.payer==='gx')&&!c.reimbursed&&!confirm('品佑已經記了這筆，代表品佑可能已經把錢還你們了。\n\n確定是同一筆？接上後，如果錢已經拿到，記得再按「報銷」。')) return; pyAdopt(c,a.x); } else state.pySiteMap['new:'+a.x.e.id]='1';
     resyncAllSiteDeals(); saveData(); pyRunLink(); render(); });
@@ -1755,7 +1772,7 @@ function bindPyLink(){
   document.querySelectorAll('[data-pymap]').forEach(sel=>sel.onchange=()=>{
     if(!sel.value) return; const n=sel.dataset.pymap, pj=((pyDoc&&pyDoc.projects)||[]).find(p=>p&&String(p.name||'').trim()===n), u=pyPlan.unmapped[n];
     if(sel.value!=='-'&&!confirm(`把品佑的「${n}」配對到「${siteName(sel.value)}」？\n\n會新增 ${u.n} 筆成本，合計 ${money(u.sum)}，之後自動連動。`)){ sel.value=''; return; }
-    state.pySiteMap[pj?'p:'+pj.id:n]=sel.value; saveData(); pyRunLink(); render();
+    state.pySiteMap[pj?'p:'+pj.id:n]=sel.value; if(sel.value!=='-') state.pySiteMap['ok:'+sel.value]='1'; saveData(); pyRunLink(); render();
   });
   document.querySelectorAll('[data-pyrev]').forEach(b=>b.onclick=()=>{
     const [i,how]=b.dataset.pyrev.split('::'), r=pyPlan.review[+i]; if(!r) return; const row=state.costs.find(c=>c.id===r.row.id); if(!row) return;
