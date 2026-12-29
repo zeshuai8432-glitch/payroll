@@ -114,7 +114,7 @@
 <nav id="nav"></nav>
 <main id="app"></main>
 <script>
-const APP_VERSION = 'vP2026.12.29j-nopartner'; // 版本號顯示在頁首，方便確認拿到新版
+const APP_VERSION = 'vP2026.12.29k-bigbox'; // 版本號顯示在頁首，方便確認拿到新版
 const LS='pinyou_data_v1';
 // ── 雲端端對端加密（與 payroll／簡化版共用同一組密碼與鑰匙；同網域共用 localStorage，解鎖一次三系統都通）──
 const E2E_SALT='PMENC1|dz-gx-py|2026';
@@ -283,6 +283,7 @@ function packData(){ return {projects:state.projects,expenses:state.expenses,inc
 function load(){ try{ const r=localStorage.getItem(LS); if(r){ state=Object.assign(blank(),JSON.parse(r)); } }catch(e){} localDirty=!!localStorage.getItem(LS_DIRTY); _prevIds=collectIds(); refreshRecordBaseline(); }
 // 每日本機快照：每天第一次開啟/儲存時留一份當下資料，保留 7 天（雲端是單一檔案沒歷史，這是誤刪保險）
 function keepDailySnapshot(){
+  if(!collectIds().size) return; // 還沒讀到資料時不要存一份空的
   try{
     const day=today();
     const key='pinyou_snap_'+day;
@@ -321,6 +322,22 @@ function rescueFromDailySnapshot(day){
 let storageWarningShown=false;
 // 本機空間（所有系統共用約 5MB）滿了：把每日舊快照、救援備份搬到容量大很多的 IndexedDB，不是刪掉。
 // 每個系統最新的一份快照留在原處；搬好確認寫入成功才移除原本的。
+// 主資料放不進 localStorage（所有系統共用約 5MB）時，改放 IndexedDB（大很多）。存好確定成功，才把舊的那份移除讓出空間。
+let _idbTs=0;
+const _bootLsTs=(()=>{ try{ return Number((JSON.parse(localStorage.getItem(LS)||'{}')||{}).savedAt)||0; }catch(e){ return 0; } })(); // 開頁當下 localStorage 那份的時間
+async function _mainBox(v){ const db=await _archiveDb(); try{ const t=db.transaction('kv',v?'readwrite':'readonly'), st=t.objectStore('kv'), k='main_'+LS;
+  return await new Promise((y,n)=>{ const q=v?st.put({at:9e15,data:v},k):st.get(k); let r=null; q.onsuccess=()=>{ r=q.result; }; t.oncomplete=()=>y(v?true:(r&&r.data)||null); t.onerror=t.onabort=()=>n(t.error); }); } finally{ db.close(); } }
+async function moveMainToBox(){
+  const raw=JSON.stringify(packData()); if(!await _mainBox(raw)) throw new Error('box'); _idbTs=Number(JSON.parse(raw).savedAt)||Date.now();
+  localStorage.removeItem(LS); if(localDirty) localStorage.setItem(LS_DIRTY,'1');
+}
+// 開頁：大容量區那份比較新就用它（要在讀雲端之前）
+async function bootMain(){
+  try{ const raw=await _mainBox(); if(!raw) return; const d=JSON.parse(raw); if(!((Number(d.savedAt)||0)>_bootLsTs)) return;
+    _idbTs=Number(d.savedAt)||0;
+    if(saveSeq>0) mergeCloudDoc(d); else { state=Object.assign(blank(),d); _prevIds=collectIds(); refreshRecordBaseline(); } keepDailySnapshot(); safeRender();
+  }catch(e){}
+}
 let _freeing=null;
 function _archiveDb(){ return new Promise((ok,no)=>{ const r=indexedDB.open('pm_archive',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); r.onblocked=()=>no(new Error('blocked')); }); }
 function freeLocalSpace(){
@@ -344,7 +361,8 @@ function freeLocalSpace(){
 function persistMainLocal(payload){
   try{ localStorage.setItem(LS_DIRTY,'1'); localStorage.setItem(LS,payload); return true; }
   catch(e){
-    freeLocalSpace().then(()=>{ try{ localStorage.setItem(LS,JSON.stringify(packData())); }
+    freeLocalSpace().then(async()=>{ try{ localStorage.setItem(LS,JSON.stringify(packData())); return; }catch(e1){}
+      try{ await moveMainToBox(); }
       catch(e2){ setStatus('本機儲存空間不足，請保持網路並匯出備份');
         if(!storageWarningShown){ storageWarningShown=true; setTimeout(()=>alert('這台裝置的瀏覽器空間滿了，資料改以雲端為準。請確認顯示「已同步」再關閉，並匯出備份。'),0); } } });
     return false;
@@ -389,7 +407,7 @@ function stampRecordChanges(){ // 新增或內容有變的紀錄，蓋上本次�
   MERGE.forEach(k=>{ const old=_recordBaseline&&_recordBaseline[k]; (state[k]||[]).forEach(r=>{ if(!r||r.id==null) return; if(!old||!old.has(r.id)||old.get(r.id)!==recordComparable(r)) r.updatedAt=now; }); });
 }
 function mergeCloudDoc(cd){
-  const localTs=Number((JSON.parse(localStorage.getItem(LS)||'{}')||{}).savedAt)||0;
+  const localTs=Math.max(_idbTs,Number((JSON.parse(localStorage.getItem(LS)||'{}')||{}).savedAt)||0);
   const cloudTs=Number(cd.savedAt)||0;
   if(cloudTs>lastCloudTs) lastCloudTs=cloudTs;
   const keep={}; MERGE.forEach(k=>keep[k]=(state[k]||[]).slice());
@@ -1790,7 +1808,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
 load(); keepDailySnapshot();
 (function(){ const v=document.getElementById('app-version'); if(v) v.textContent=APP_VERSION; })();
 setStatus(CLOUD_ON?'連線中…':'本機模式');
-appLockGate(function(){ render(); if(CLOUD_ON) loadCloud(); });
+appLockGate(function(){ render(); bootMain().then(()=>{ if(CLOUD_ON) loadCloud(); }); });
 // 開頁自動檢查 PAYROLL 有沒有新成本（背景、不打擾）。
 // 不再用固定秒數 —— 雲端合併完成時 loadCloud 會自己叫 prAfterSync()。
 // 這裡只留一個保險：純本機模式（沒有雲端可等）才自己跑。

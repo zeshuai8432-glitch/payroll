@@ -522,7 +522,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29u-worklog';
+const APP_VERSION = 'v2026.12.29v-bigbox';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', fundA:'', fundB:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -1312,7 +1312,7 @@ function recordDeletions(){ // 比對上次的 id 集合，消失的視為刪除
 // 把雲端文件 cd 與本機逐筆合併：較新的一方當底，較舊那方只補「缺的筆數」；已刪除的不補回
 function mergeCloudDoc(cd){
   const localRaw=localStorage.getItem(LS);
-  const localTs=localRaw?((JSON.parse(localRaw)||{}).savedAt||0):0;
+  const localTs=Math.max(_idbTs,localRaw?((JSON.parse(localRaw)||{}).savedAt||0):0);
   const cloudTs=Number(cd.savedAt)||0;
   const locSet=settingsFlat(state), locSetAt={...(state.settingsAt||{})}, locMem=state.textMemory||{}, locRevive=state.pyRevive||[];
   const keepLogs={}; MERGE_COLLECTIONS.forEach(k=>keepLogs[k]=(state[k]||[]).slice());
@@ -2095,7 +2095,7 @@ async function loadCloud(){
         try{
           const lp=localStorage.getItem(LS)||JSON.stringify(packData());
           cloudBackup(lp,'lostlocal-'+new Date().toISOString().slice(0,15).replace(/[:T]/g,'-'));
-          localStorage.setItem('pm_lost_local_v1', lp);
+          _archiveDb().then(db=>{ const t=db.transaction('kv','readwrite'); t.objectStore('kv').put({at:Date.now(),data:lp},'pm_lost_local_v1_'+Date.now()); t.oncomplete=()=>{ db.close(); localStorage.removeItem('pm_lost_local_v1'); }; }).catch(()=>{}); // 放大容量區，不佔共用的 5MB
         }catch(e){}
       }
       mergeCloudDoc(cloudData); // 逐筆(依id)合併雲端＋本機，兩邊資料都保留、不互相覆蓋
@@ -2154,6 +2154,22 @@ window.addEventListener('online',()=>{ if(hasUnsynced()) resumeSync(); });
 let storageWarningShown=false;
 // 本機空間（所有系統共用約 5MB）滿了：把每日舊快照、救援備份搬到容量大很多的 IndexedDB，不是刪掉。
 // 每個系統最新的一份快照留在原處；搬好確認寫入成功才移除原本的。
+// 主資料放不進 localStorage（所有系統共用約 5MB）時，改放 IndexedDB（大很多）。存好確定成功，才把舊的那份移除讓出空間。
+let _idbTs=0;
+const _bootLsTs=(()=>{ try{ return Number((JSON.parse(localStorage.getItem(LS)||'{}')||{}).savedAt)||0; }catch(e){ return 0; } })(); // 開頁當下 localStorage 那份的時間
+async function _mainBox(v){ const db=await _archiveDb(); try{ const t=db.transaction('kv',v?'readwrite':'readonly'), st=t.objectStore('kv'), k='main_'+LS;
+  return await new Promise((y,n)=>{ const q=v?st.put({at:9e15,data:v},k):st.get(k); let r=null; q.onsuccess=()=>{ r=q.result; }; t.oncomplete=()=>y(v?true:(r&&r.data)||null); t.onerror=t.onabort=()=>n(t.error); }); } finally{ db.close(); } }
+async function moveMainToBox(){
+  const raw=JSON.stringify(packData()); if(!await _mainBox(raw)) throw new Error('box'); _idbTs=Number(JSON.parse(raw).savedAt)||Date.now();
+  localStorage.removeItem(LS); if(localDirty) localStorage.setItem(LS_DIRTY,'1');
+}
+// 開頁：大容量區那份比較新就用它（要在讀雲端之前）
+async function bootMain(){
+  try{ const raw=await _mainBox(); if(!raw) return; const d=JSON.parse(raw); if(!((Number(d.savedAt)||0)>_bootLsTs)) return;
+    _idbTs=Number(d.savedAt)||0;
+    if(saveSeq>0) mergeCloudDoc(d); else { applyData(d); refreshPrevIds(); } safeRender();
+  }catch(e){}
+}
 let _freeing=null;
 function _archiveDb(){ return new Promise((ok,no)=>{ const r=indexedDB.open('pm_archive',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); r.onblocked=()=>no(new Error('blocked')); }); }
 function freeLocalSpace(){
@@ -2182,7 +2198,8 @@ function persistMainLocal(payload, markDirty=true){
     return true;
   }catch(e){
     // 騰出空間後存「當下最新」的資料；還是不行才提醒
-    freeLocalSpace().then(()=>{ try{ localStorage.setItem(LS,JSON.stringify(packData())); }
+    freeLocalSpace().then(async()=>{ try{ localStorage.setItem(LS,JSON.stringify(packData())); return; }catch(e1){}
+      try{ await moveMainToBox(); }
       catch(e2){ _storageWarn('本機儲存空間不足，請保持網路並匯出備份','這台裝置的瀏覽器空間滿了，資料改以雲端為準。請確認右上角顯示「已同步」再關閉，並匯出備份。'); } });
     return false;
   }
@@ -2192,7 +2209,8 @@ function persistAuxLocal(key,payload){
   _auxLatest[key]=payload;
   try{ localStorage.setItem(key,payload); return true; }
   catch(e){
-    freeLocalSpace().then(()=>{ try{ localStorage.setItem(key,_auxLatest[key]); }
+    freeLocalSpace().then(async()=>{ try{ localStorage.setItem(key,_auxLatest[key]); return; }catch(e1){}
+      try{ await moveMainToBox(); localStorage.setItem(key,_auxLatest[key]); }
       catch(e2){ _storageWarn('本機儲存空間不足，附件可能無法保留','本機儲存空間不足，照片或簽名可能無法保留。請先確認雲端同步並匯出備份。'); } });
     return false;
   }
@@ -9237,7 +9255,7 @@ function appLockToggle(){
 }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') appLockGate(function(){}); });
 
-appLockGate(function(){ render(); loadCloud(); });
+appLockGate(function(){ render(); bootMain().then(()=>loadCloud()); });
 </script>
 </body>
 </html>
