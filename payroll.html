@@ -528,7 +528,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29e-fresh';
+const APP_VERSION = 'v2026.12.29f-autolist';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -2021,7 +2021,10 @@ async function loadCloud(){
       (state.measurements||[]).forEach(m=>{ const lf=keepFlags[m.id]; if(lf&&Number(lf.flagAt)>(Number(m.flagAt)||0)){ m.flag=lf.flag; m.flagAt=lf.flagAt; } });
       persistMainLocal(JSON.stringify(packData()),hadLocalChanges);
       const pendingSignatureSync=Object.keys(localSigPending).length>0;
-      if(hadLocalChanges||pendingSignatureSync){
+      // 雲端那份還沒有（或是舊規則算的）給品佑帳本用的請款清單 → 打開就自動補上傳，不用使用者另外存一筆
+      const lkKey=l=>JSON.stringify((l||[]).map(x=>JSON.stringify(x)).sort()), myLink=pinyouBillLinks();
+      if(!hadLocalChanges&&myLink&&(!Array.isArray(cloudData.pyLink)||lkKey(cloudData.pyLink)!==lkKey(myLink))){ saveSeq++; localDirty=true; if(saveTimer) clearTimeout(saveTimer); saveTimer=setTimeout(pushCloud,400); setCloud('更新連動清單中…'); }
+      else if(hadLocalChanges||pendingSignatureSync){
         // 我有未上傳資料 → 把合併後的完整版回推雲端，讓雲端也收到我的
         localDirty=hadLocalChanges;
         if(saveTimer) clearTimeout(saveTimer);
