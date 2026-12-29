@@ -528,7 +528,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29h-oneway';
+const APP_VERSION = 'v2026.12.29i-compare';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -1550,6 +1550,38 @@ const pyFromUs=e=>/^(pr|pk|pe|pb)-/.test(String(e.id))||!!(e.payrollId||e.payrol
 // 「東澤代工工資」這種：品佑結算付給我們的錢，樓層請款單已經算過，不能再當成本。只看項目名稱；認錯的可以按「這筆要算」
 const pyIsPay=(id,item)=>/(東澤|廣昕|建龍).*(工資|代工|工程款|請款|分潤|獎金|借支)|(工資|代工|工程款|請款|分潤|獎金|借支).*(東澤|廣昕|建龍)/.test(String(item||''))&&state.pySiteMap['pay:'+id]!=='1';
 const pyBackCosts=()=>(state.costs||[]).filter(c=>c&&(/^(py-)?(pr|pk|pe|pb)-/.test(String(c.pinyouId||c.id))||(c.pinyouId&&!c.lkOff&&pyIsPay(c.pinyouId,c.item))));
+// 單一案場跟品佑帳本逐筆比對（只看不改）：從品佑的合計一路加減到 PAYROLL 的合計，每一塊都列得出是哪幾筆
+let pyCmpOpen={};
+function pyCompare(site,total,childWork){
+  if(!pyDoc||site.parentSiteId) return null;
+  const cache={}, mine=n=>{ if(!(n in cache)){ const id=pyMapSite(pyDoc,n), x=state.sites.find(y=>y.id===id); cache[n]=!!x&&(x.id===site.id||x.parentSiteId===site.id); } return cache[n]; };
+  const ex=(pyDoc.expenses||[]).filter(e=>e&&!e.partnerAcct&&mine(String(e.site||'').trim())); if(!ex.length) return null;
+  const costs=(state.costs||[]).filter(c=>c.siteId===site.id), used=new Set(), N=x=>Number(x.amount)||0, S=a=>a.reduce((t,x)=>t+x.v,0);
+  const r={pay:[],back:[],only:[],diff:[],ours:[],same:0}, rest=[];
+  ex.forEach(e=>{ const c=costs.find(c=>!used.has(c.id)&&((c.pinyouId&&c.pinyouId===e.id)||(e.payrollId&&String(e.payrollId)===String(c.id))));
+    if(c){ used.add(c.id); if(Math.abs(N(c)-N(e))<1) r.same++; else r.diff.push({d:e.date,i:e.item,v:N(c)-N(e),t:`品佑 ${money(e.amount)}，PAYROLL ${money(c.amount)}`}); } else rest.push(e); });
+  rest.forEach(e=>{ const x={d:e.date,i:e.item,v:N(e)};
+    if(e.partnerEarned||e.payrollLedgerId) return r.back.push(x);
+    const c=costs.find(c=>!used.has(c.id)&&!c.pinyouId&&Math.abs(N(c)-N(e))<1&&(c.date===e.date||String(c.item||'').trim()===String(e.item||'').trim())); // 兩邊各自記的同一筆
+    if(c){ used.add(c.id); r.same++; return; }
+    if(pyIsPay(e.id,e.item)) return r.pay.push(x);
+    if(e.payrollId) return r.back.push(x);
+    r.only.push(x); });
+  costs.forEach(c=>{ if(!used.has(c.id)) r.ours.push({d:c.date,i:c.item,v:N(c),t:(c.payer==='dz'||c.payer==='gx')&&!c.reimbursed?'還沒報銷':''}); });
+  const a=ex.reduce((t,e)=>t+N(e),0), manual=costs.reduce((t,c)=>t+N(c),0);
+  return {...r,a,b:total,gap:a-total,child:childWork||0,other:total-manual-(childWork||0),S};
+}
+function pyCompareHtml(site,total,childWork){
+  const r=pyCompare(site,total,childWork); if(!r) return '';
+  const row=(l,v,b)=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:4px 0;${b?'font-weight:700;border-top:1px solid var(--line);':''}"><span>${l}</span><span style="white-space:nowrap">${v}</span></div>`;
+  const part=(l,list,sign,hint)=>list.length?`<details style="padding:4px 0"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:12px"><span>▸ ${l}（${list.length} 筆）</span><span style="white-space:nowrap">${sign==='-'?'−':(r.S(list)<0?'−':'＋')}${money(Math.abs(r.S(list)))}</span></summary>${hint?`<p class="sub" style="margin:2px 0">${hint}</p>`:''}${list.slice().sort((x,y)=>y.v-x.v).map(x=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:2px 0 2px 14px;font-size:12.5px;color:var(--muted)"><span>${esc(x.d||'')}　${esc(x.i||'')}${x.t?`（${esc(x.t)}）`:''}</span><span style="white-space:nowrap">${money(x.v)}</span></div>`).join('')}</details>`:'';
+  const ok=Math.abs(r.gap)<1, isCoop=site.coop||site.type==='合作案';
+  return `<details data-pycmp="${site.id}" ${pyCmpOpen[site.id]?'open':''} style="margin:6px 0"><summary style="cursor:pointer;font-size:13px;font-weight:600;color:${ok?'var(--accent)':'#b45309'}">🔍 跟品佑帳本比對：${ok?'兩邊一樣 ✓':`差 ${money(Math.abs(r.gap))}（${r.gap>0?'品佑比較多':'PAYROLL 比較多'}）`}</summary>
+    <div style="font-size:13px;margin-top:6px;padding:8px 12px;border:1px solid var(--line);border-radius:8px">${row('品佑帳本 這個案場的支出',money(r.a),0)}
+    ${part('品佑付給你們的錢，PAYROLL 沒算進成本',r.pay,'-')}${part('品佑帳本裡從 PAYROLL 帶過去的發包款等',r.back,'-','以前或今天的連動帶進品佑帳本的，品佑帳本按「恢復成連動前」可以拿掉今天帶的。')}${part('品佑有記，PAYROLL 還沒有',r.only,'-','PAYROLL 上面的連動開啟後會自動補上；以前按過忽略或刪掉的不會。')}${part('兩邊都有，但金額不同',r.diff,'+')}${part('PAYROLL 有，品佑沒有',r.ours,'+','還沒報銷的，品佑帳本本來就看不到。')}${r.child?row('樓層已收款請款單','＋'+money(r.child)):''}${Math.abs(r.other)>=1?row('出工工資、期初等',(r.other<0?'−':'＋')+money(Math.abs(r.other))):''}
+    ${row('PAYROLL 這個案場的成本',money(r.b),1)}<p class="sub" style="margin:4px 0 0">兩邊一樣的有 ${r.same} 筆。</p>
+    ${isCoop&&r.pay.length&&!r.child?`<div style="background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:8px 10px;margin-top:6px">⚠ 這個案場沒有「已收款」的樓層請款單，所以品佑付給你們的 ${money(r.S(r.pay))} <b>PAYROLL 完全沒算到，合作案的利潤會多算</b>。請把樓層請款單標成已收款，或在上面連動卡片按「這筆要算成本」，兩個選一個就好。</div>`:''}</div></details>`;
+}
 // 品佑記的「付給我們的」跟樓層已收款請款單對一下
 function pyPayHtml(){
   const l=(pyPlan&&pyPlan.pay)||[]; if(!l.length) return '';
@@ -1670,6 +1702,7 @@ function bindPyLink(){
   const on=(id,f)=>{ const el=document.getElementById(id); if(el) el.onclick=f; };
   on('py-enable',pyEnableLink);
   on('py-fresh',pyFreshLink);
+  document.querySelectorAll('[data-pycmp]').forEach(d=>d.ontoggle=()=>{ pyCmpOpen[d.dataset.pycmp]=d.open; });
   document.querySelectorAll('[data-pypay]').forEach(b=>b.onclick=()=>{ if(!confirm('這筆要算成案場成本？\n\n如果是品佑付給你們的工程款，樓層請款單已經算過，再算會重複。')) return; const k='py-'+b.dataset.pypay; state.pySiteMap['pay:'+b.dataset.pypay]='1'; state.pyRevive=[...new Set([...(state.pyRevive||[]),k])]; saveData(); pyRunLink(); render(); });
   on('py-disable',()=>{ if(!confirm('關閉連動？\n\n已經連進來的成本會留著，之後品佑那邊的變動不會再過來。')) return; state.pyAuto=''; saveData(); render(); });
   on('py-back-fix',()=>{ const l=pyBackCosts(); if(!l.length||!confirm(`移除這 ${l.length} 筆案場成本（${money(l.reduce((s,c)=>s+(Number(c.amount)||0),0))}）？\n\n案場毛利和分潤會跟著增加。`)) return; pyRemoveCosts(l); resyncAllSiteDeals(); saveData(); render(); });
@@ -3198,6 +3231,7 @@ function viewSites(){
         </div>
       </div>
       <p class="sub">${isCoop?'手動成本明細加總':`總工數 ${gongStr(s.hours)}・系統工資 ${money(s.wage)}・津貼 ${money(s.allow)}`}${s.opening>0?`・期初 ${money(s.opening)}`:''}${s.manual>0?`・手動成本 ${money(s.manual)}`:''}${(s.childWork||0)>0?`・<b style="color:#1d4ed8">子案場工程款(已收款) ${money(s.childWork)}</b>`:''}・占總成本 ${pct}%</p>
+      ${site?pyCompareHtml(site,s.dispTotal!==undefined?s.dispTotal:s.grandTotal,s.childWork):''}
       ${(s.childWork||0)>0?(()=>{ const cw=childWorkBillsForSite(site);
         return `<details style="margin:2px 0 6px"><summary style="cursor:pointer;font-size:13px;color:#1d4ed8">子案場工程款明細（${cw.length} 筆・唯讀）</summary>
           <table style="margin-top:6px"><thead><tr><th>日期</th><th>子案場</th><th>類型</th><th class="num">金額</th><th>備註</th></tr></thead>
