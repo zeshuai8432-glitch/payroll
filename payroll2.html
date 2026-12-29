@@ -534,7 +534,7 @@ function rememberDeletedPhoto(id,url){
   state.billingPhotoDeleted=state.billingPhotoDeleted||{};
   state.billingPhotoDeleted[id]=[...new Set([...(state.billingPhotoDeleted[id]||[]),url])];
 }
-const APP_VERSION = 'vB2026.12.29e-doclines'; // 版本號顯示在右上角，方便確認拿到新版
+const APP_VERSION = 'vB2026.12.29f-company'; // 版本號顯示在右上角，方便確認拿到新版
 // 本地時區的今天（yyyy-mm-dd）。toISOString 是 UTC，台灣早上 8 點前會差一天
 function localISODate(d=new Date()){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 // 單價可打算式（例：1200*1.1）
@@ -1132,7 +1132,7 @@ function tabsBar(){
     ['薪資作業',[['entry','登記出工'],['payroll','員工薪資']]],
     ['財務管理',[['loans','借支管理'],['yearincome','年度收入'],['park','公司收支明細']]],
     ['單據',[['billingReq','請款單'],['billingAdd','追加單'],['billingQuote','報價單'],['meas','計量明細']]],
-    ['設定',[['sites','案場成本'],['manage','員工/案場']]],
+    ['設定',[['sites','案場成本'],['manage','員工/案場'],['company','公司資訊']]],
   ];
   return groups.map(([label,items])=>`
     <div class="nav-group">
@@ -1151,7 +1151,7 @@ function render(){
   });
   document.getElementById('sidebar').innerHTML=tabsBar();
   const body=document.getElementById('body');
-  body.innerHTML = state.tab==='dash'?viewDash():state.tab==='search'?viewSearch():state.tab==='entry'?viewEntry():state.tab==='payroll'?viewPayroll():state.tab==='sites'?viewSites():state.tab==='loans'?viewLoans():state.tab==='yearincome'?viewYearIncome():state.tab==='park'?viewPark():state.tab==='billingReq'?viewBillingReq():state.tab==='billingAdd'?viewBillingAdd():state.tab==='billingQuote'?viewQuotes():state.tab==='meas'?viewMeasurements():viewManage();
+  body.innerHTML = state.tab==='dash'?viewDash():state.tab==='search'?viewSearch():state.tab==='entry'?viewEntry():state.tab==='payroll'?viewPayroll():state.tab==='sites'?viewSites():state.tab==='loans'?viewLoans():state.tab==='yearincome'?viewYearIncome():state.tab==='park'?viewPark():state.tab==='billingReq'?viewBillingReq():state.tab==='billingAdd'?viewBillingAdd():state.tab==='billingQuote'?viewQuotes():state.tab==='meas'?viewMeasurements():state.tab==='company'?viewCompany():viewManage();
   if(openKeys.size) document.querySelectorAll('details.card').forEach(d=>{
     const s=d.querySelector(':scope>summary');
     if(s && openKeys.has(state.tab+'|'+s.textContent.trim().slice(0,40))) d.open=true;
@@ -1801,31 +1801,6 @@ function viewManage(){
       ${state.sites.length===0?'<div class="empty">尚無案場。</div>':`${activeSitesList.length?`<table><thead><tr><th>名稱</th><th>進場日</th><th></th><th></th><th></th></tr></thead><tbody>${siteRows}</tbody></table>`:'<div class="empty">沒有啟用中的案場。</div>'}${pausedSiteTable}`}
     </div>
   </details>
-  <details class="card">
-    <summary>我的公司（單據抬頭／匯款資訊）</summary>
-    <div class="card-body">
-      <p class="sub">請款單／追加單／報價單匯出時，左上角會印這裡的公司抬頭與統編，下方會印匯款資訊。可以放多間公司，開單時再選要用哪一間。填好按「儲存公司資料」。</p>
-      ${myCompanyList().map((c,i)=>`<div class="card" style="margin:0 0 10px;border:1px solid var(--line2)">
-        <div class="row">
-          <div class="field" style="flex:2;min-width:170px"><label>公司名稱</label><input id="mc-name${i}" value="${esc(c.name||'')}" placeholder="例：○○工程行"></div>
-          <div class="field" style="min-width:120px"><label>統一編號</label><input id="mc-tax${i}" value="${esc(c.taxId||'')}" placeholder="選填"></div>
-          <div class="field" style="min-width:120px"><label>電話</label><input id="mc-tel${i}" value="${esc(c.tel||'')}" placeholder="選填"></div>
-          <div class="field" style="flex:2;min-width:180px"><label>地址</label><input id="mc-addr${i}" value="${esc(c.addr||'')}" placeholder="選填"></div>
-        </div>
-        <div class="row" style="margin-top:8px">
-          <div class="field" style="min-width:130px"><label>匯款銀行</label><input id="mc-bankname${i}" value="${esc(c.bankName||'')}" placeholder="例：台灣銀行"></div>
-          <div class="field" style="min-width:110px"><label>分行</label><input id="mc-bankbranch${i}" value="${esc(c.bankBranch||'')}" placeholder="例：三民分行"></div>
-          <div class="field" style="min-width:140px"><label>戶名</label><input id="mc-acctname${i}" value="${esc(c.bankAcctName||'')}" placeholder="選填"></div>
-          <div class="field" style="min-width:150px"><label>帳號</label><input id="mc-acctno${i}" value="${esc(c.bankAcctNo||'')}" placeholder="選填"></div>
-          ${myCompanyList().length>1?`<button class="act danger" data-mcdel="${esc(c.id)}" style="height:38px;align-self:flex-end">刪除這間</button>`:''}
-        </div>
-      </div>`).join('')}
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">
-        <button class="btn" id="mc-save">儲存公司資料</button>
-        <button class="act" id="mc-add" style="border:1px solid var(--accent);border-radius:8px;padding:0 14px;height:38px;color:var(--accent)">＋ 再加一間公司</button>
-      </div>
-    </div>
-  </details>
   <div class="card">
     <div style="font-size:14px;font-weight:600;margin-bottom:4px">勞健保津貼顯示</div>
     <p class="sub" style="margin:0 0 10px">日薪內含的勞健保津貼（每出工日）。設定後<b>薪水計算完全不變</b>，只有「明細單」會把基本工資拆成「基本工資＋勞健保津貼」兩行分開顯示，讓員工白紙黑字看到津貼已給付。設 0 ＝不拆行。</p>
@@ -1893,7 +1868,7 @@ function bind(){
   if(mcSave) mcSave.onclick=()=>{
     const next=readMyCompanies();
     if(next.some(c=>!c.name)){ alert('公司名稱不能空白'); return; }
-    state.myCompanies=next; saveData(); render(); alert('已儲存開單公司資料 ✓');
+    state.myCompanies=next; saveData(); render(); alert('已儲存公司資訊 ✓');
   };
   const mcAdd=document.getElementById('mc-add');
   if(mcAdd) mcAdd.onclick=()=>{
@@ -2922,7 +2897,8 @@ function docEditorHtml(){
   if(src&&src.printAmount!=null&&src.printAmount!=='') warn.push(`這張有設「對外金額」${money(src.printAmount)}，列印和記帳會以它為準。`);
   if(src&&billingSigs[src.id]) warn.push('這張已經簽過名，改內容後簽名還會留著。');
   if(d.quoteSite) warn.push(`報價單上的案場是「${d.quoteSite}」，系統裡沒有同名的案場，請在下面選一個。`);
-  if(!co.name||(!co.taxId&&!co.bankAcctNo)) warn.push('抬頭或匯款資訊還沒填，匯出時會是空的，可以按「設定抬頭」去填。');
+  const noCo=!co.name||(!co.taxId&&!co.bankAcctNo);
+  if(noCo) warn.push('抬頭或匯款資訊還沒填，匯出時會是空的。');
   const lines=d.lines.map((l,i)=>`<div class="de-line">
       <div class="de-no">${i+1}</div>
       <div class="de-item"><label>品項</label><input id="bdl-item${i}" data-dl="${i}:item" value="${esc(l.item)}" placeholder="例：65骨架單面單層12mm石膏隔間"></div>
@@ -2936,7 +2912,7 @@ function docEditorHtml(){
     </div>`).join('');
   return `<div class="card" id="doc-editor" style="border:1.5px solid var(--accent)">
     <div style="font-size:15px;font-weight:700;margin-bottom:10px">${d.id?'修改':'開新'}${d.kind}</div>
-    ${warn.length?`<p class="sub" style="margin:0 0 10px;color:#b45309">${warn.map(esc).join('<br>')}</p>`:''}
+    ${warn.length?`<p class="sub" style="margin:0 0 10px;color:#b45309">${warn.map(esc).join('<br>')}${noCo?' <button class="act" id="bde-goco" style="text-decoration:underline">去填公司資訊</button>':''}</p>`:''}
     <div class="row">
       <div class="field"><label>日期</label><input type="date" id="bde-date" data-de="date" value="${esc(d.date)}"></div>
       <div class="field"><label>單號</label><input id="bde-no" data-de="no" value="${esc(d.no)}" placeholder="可留空" style="width:140px"></div>
@@ -2944,8 +2920,7 @@ function docEditorHtml(){
       ${q?`<div class="field" style="flex:1;min-width:150px"><label>案場（可直接打字）</label><input id="bde-site" data-de="site" list="bde-sites" value="${esc(d.site)}" placeholder="還沒建案場也可以打"><datalist id="bde-sites">${state.sites.filter(s=>s.active!==false).map(s=>`<option value="${esc(s.name)}"></option>`).join('')}</datalist></div>`
         :`<div class="field" style="flex:1;min-width:150px"><label>案場</label><select id="bde-site" data-de="site">${siteKnown?'':`<option value="${esc(d.site)}" selected>${esc(siteDisplayLabel(d.site))}</option>`}${siteSelectOptions(d.site)}</select></div>`}
       <div class="field" style="flex:1;min-width:140px"><label>客戶／業主</label><input id="bde-client" data-de="client" list="bde-clients" value="${esc(d.client)}" placeholder="開給誰">${dataListHtml('bde-clients',knownClients())}</div>
-      <div class="field" style="min-width:150px"><label>開單公司（抬頭）</label><select id="bde-issuer" data-de="issuerId">${myCompanyList().map(c=>`<option value="${esc(c.id)}" ${c.id===co.id?'selected':''}>${esc(docIssuerName(c))}</option>`).join('')}</select></div>
-      <button class="act" id="bde-goco" style="height:38px">設定抬頭</button>
+      ${myCompanyList().length>1?`<div class="field" style="min-width:150px"><label>開單公司（抬頭）</label><select id="bde-issuer" data-de="issuerId">${myCompanyList().map(c=>`<option value="${esc(c.id)}" ${c.id===co.id?'selected':''}>${esc(docIssuerName(c))}</option>`).join('')}</select></div>`:''}
     </div>
     ${lines}
     <button class="act" id="bde-addline" style="margin-top:8px;border:1px dashed var(--accent);border-radius:8px;padding:0 16px;height:38px;color:var(--accent);font-weight:600">＋ 新增品項</button>
@@ -2964,6 +2939,32 @@ function docEditorHtml(){
       <button class="btn" id="bde-saveprint" style="background:#16a34a">儲存並匯出 PDF</button>
       <button class="act muted" id="bde-cancel" style="height:40px">取消</button>
     </div>
+  </div>`;
+}
+// 公司資訊（單據抬頭與匯款資訊）
+function viewCompany(){
+  return `<div class="card">
+      <div style="font-size:15px;font-weight:700;margin-bottom:4px">公司資訊</div>
+      <p class="sub" style="margin:0 0 12px">填一次就好，請款單、追加單、報價單匯出時會自動印上抬頭、統編和匯款資訊。如果有兩間以上，開單時才會出現選單讓你選。</p>
+      ${myCompanyList().map((c,i)=>`<div class="card" style="margin:0 0 10px;border:1px solid var(--line2)">
+        <div class="row">
+          <div class="field" style="flex:2;min-width:170px"><label>公司名稱</label><input id="mc-name${i}" value="${esc(c.name||'')}" placeholder="例：○○工程行"></div>
+          <div class="field" style="min-width:120px"><label>統一編號</label><input id="mc-tax${i}" value="${esc(c.taxId||'')}" placeholder="選填"></div>
+          <div class="field" style="min-width:120px"><label>電話</label><input id="mc-tel${i}" value="${esc(c.tel||'')}" placeholder="選填"></div>
+          <div class="field" style="flex:2;min-width:180px"><label>地址</label><input id="mc-addr${i}" value="${esc(c.addr||'')}" placeholder="選填"></div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <div class="field" style="min-width:130px"><label>匯款銀行</label><input id="mc-bankname${i}" value="${esc(c.bankName||'')}" placeholder="例：台灣銀行"></div>
+          <div class="field" style="min-width:110px"><label>分行</label><input id="mc-bankbranch${i}" value="${esc(c.bankBranch||'')}" placeholder="例：三民分行"></div>
+          <div class="field" style="min-width:140px"><label>戶名</label><input id="mc-acctname${i}" value="${esc(c.bankAcctName||'')}" placeholder="選填"></div>
+          <div class="field" style="min-width:150px"><label>帳號</label><input id="mc-acctno${i}" value="${esc(c.bankAcctNo||'')}" placeholder="選填"></div>
+          ${myCompanyList().length>1?`<button class="act danger" data-mcdel="${esc(c.id)}" style="height:38px;align-self:flex-end">刪除這間</button>`:''}
+        </div>
+      </div>`).join('')}
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">
+        <button class="btn" id="mc-save">儲存公司資料</button>
+        <button class="act" id="mc-add" style="border:1px solid var(--accent);border-radius:8px;padding:0 14px;height:38px;color:var(--accent)">＋ 再加一間公司（選填）</button>
+      </div>
   </div>`;
 }
 function docEntryHtml(kind){
@@ -3061,7 +3062,7 @@ function bindDocs(){
   $('bde-tax').onchange=e=>{ d.taxMode=e.target.value; d.dirty=true; render(); };
   if($('bde-kind')) $('bde-kind').onchange=e=>{ d.kind=e.target.value; d.dirty=true; docGo(d.kind); render(); };
   if($('bde-settled')) $('bde-settled').onchange=e=>{ d.settled=e.target.value==='1'; d.dirty=true; };
-  $('bde-goco').onclick=()=>{ docGoCompany(); render(); setTimeout(()=>{ const e=$('mc-name0'); if(!e) return; const dt=e.closest('details'); if(dt) dt.open=true; e.scrollIntoView({block:'center'}); },30); };
+  if($('bde-goco')) $('bde-goco').onclick=()=>{ docGoCompany(); render(); window.scrollTo(0,0); };
   $('bde-save').onclick=()=>docSave();
   $('bde-saveprint').onclick=()=>{ const q=d.kind==='報價單', id=docSave(); if(id) q?printQuote(id):printBillingDoc(id); };
   $('bde-cancel').onclick=()=>{ if(d.dirty&&!confirm('還沒儲存，確定要放掉嗎？')) return; docEd=null; render(); };
@@ -3111,7 +3112,7 @@ function printQuote(id){
 }
 const DOC_PREF_KEY='pm2_bill_pref';
 function docGo(kind){ state.tab=kind==='報價單'?'billingQuote':kind==='追加單'?'billingAdd':'billingReq'; }
-function docGoCompany(){ state.tab='manage'; }
+function docGoCompany(){ state.tab='company'; }
 const showDocSheet=(name,html)=>printHTML(name,html);
 function buildBillingDocHTML(id){
   const b=state.billings.find(x=>x.id===id); if(!b) return '';
