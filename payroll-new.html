@@ -405,12 +405,22 @@
 <script>
 const LS = 'pm_payroll_v1';
 const LS_TAB = 'pm_new_tab_v1'; // 記住目前分頁（僅本機，重整後留在同一頁）
-const LS_PHOTOS = 'pm_billing_photos_v1';
-const LS_SIGS = 'pm_billing_sigs_v1';
-const LS_SIGS_LOCKED = 'pm_billing_sigs_locked_v1';
-const LS_SIG_META = 'pm_billing_sig_meta_v1';
-const LS_SIG_PENDING = 'pm_billing_sig_pending_v1'; // 剛在本機簽完、還沒成功推上雲端的簽名；要存本機，重開才不會被當成「雲端已刪」清掉
-const LS_DIRTY = 'pm_cloud_dirty_v1';
+const LS_PHOTOS = 'pmnew_billing_photos_v1';
+const LS_SIGS = 'pmnew_billing_sigs_v1';
+const LS_SIGS_LOCKED = 'pmnew_billing_sigs_locked_v1';
+const LS_SIG_META = 'pmnew_billing_sig_meta_v1';
+const LS_SIG_PENDING = 'pmnew_billing_sig_pending_v1'; // 剛在本機簽完、還沒成功推上雲端的簽名；要存本機，重開才不會被當成「雲端已刪」清掉
+const LS_DIRTY = 'pmnew_cloud_dirty_v1';
+// 以前簽名、照片、「還沒上傳」記號跟主系統（payroll.html）用同一個名字，同一台裝置開兩個系統會互相混到、互相清掉。
+// 改用自己的名字；第一次把屬於這本帳單據的搬過來，主系統那份原封不動。
+(function(){ try{
+  if(localStorage.getItem('pmnew_ownkeys_v1')) return;
+  const own=new Set(((JSON.parse(localStorage.getItem(LS)||'{}')||{}).billings||[]).map(b=>b&&b.id));
+  [['pm_billing_photos_v1',LS_PHOTOS],['pm_billing_sigs_v1',LS_SIGS],['pm_billing_sigs_locked_v1',LS_SIGS_LOCKED],['pm_billing_sig_meta_v1',LS_SIG_META],['pm_billing_sig_pending_v1',LS_SIG_PENDING]].forEach(([from,to])=>{
+    const o=JSON.parse(localStorage.getItem(from)||'{}')||{}, r={}; Object.keys(o).forEach(k=>{ if(own.has(k)) r[k]=o[k]; }); localStorage.setItem(to,JSON.stringify(r)); });
+  if(localStorage.getItem('pm_cloud_dirty_v1')==='1') localStorage.setItem(LS_DIRTY,'1');
+  localStorage.setItem('pmnew_ownkeys_v1','1');
+}catch(e){} })();
 // ↓↓↓ 把這裡換成你自己的 Google Apps Script 網址（/exec 結尾）。留空則只用本機儲存。
 const CLOUD_URL = 'https://script.google.com/macros/s/AKfycbynPpe_rq76SrW5_sTNaXms4U65bRrb4oscpH0GMyIXsM4Gk2DUXpOlEimP0C-pCahOVw/exec'; // 舊 GAS：照片上傳仍走這裡；主資料只在搬家與寫入失敗時用
 // ── 主資料改存 Firebase Firestore（與 payroll／進度請款／品佑帳本同專案，各自獨立文件）──
@@ -430,17 +440,19 @@ async function fsGet(){
   const d=await r.json();
   const raw=(d.fields&&d.fields.json)?d.fields.json.stringValue:null;
   const data=raw?await e2eDecrypt(raw):null;   // 沒解鎖會丟 {locked:true}
-  return {ok:!!data,data};
+  return {ok:!!data,data,updateTime:d.updateTime||''};
 }
 // 寫 Firestore（明文進來，出門前才加密）；太大就丟 tooBig，交給呼叫端退回舊雲端
-async function fsSet(plain){
+async function fsSet(plain,expect){
   const payload=await e2eEncrypt(plain);
   const bytes=typeof TextEncoder!=='undefined'?new TextEncoder().encode(payload).length:payload.length;
   const kb=Math.round(bytes/1024);
   if(bytes>900000){ const e=new Error('資料 '+kb+'KB 超過 Firestore 單一文件上限'); e.tooBig=true; e.kb=kb; throw e; }
-  const r=await fetchT(FS_URL,{method:'PATCH',headers:{'Content-Type':'application/json'},
+  // 只有雲端還是剛讀到的那版才寫；別台搶先存過就回報衝突，重新合併再寫
+  const cond=expect===false?'&currentDocument.exists=false':(expect?'&currentDocument.updateTime='+encodeURIComponent(expect):'');
+  const r=await fetchT(FS_URL+cond,{method:'PATCH',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({fields:{json:{stringValue:payload},savedAt:{integerValue:String(Date.now())}}})},15000);
-  if(!r.ok){ const detail=await r.text().catch(()=>''); throw new Error('HTTP '+r.status+(detail?(' '+detail.slice(0,120)):'')); }
+  if(!r.ok){ const detail=await r.text().catch(()=>''); const err=new Error('HTTP '+r.status+(detail?(' '+detail.slice(0,120)):'')); err.conflict=r.status===409||r.status===412||/FAILED_PRECONDITION|ABORTED/i.test(detail); throw err; }
   return kb;
 }
 // 舊 GAS 讀一次（搬家用）
@@ -460,7 +472,7 @@ async function gasSetLegacy(plain){
   if(!(j&&j.ok)) throw new Error((j&&j.error)||('HTTP '+r.status));
   return Math.round(payload.length/1024);
 }
-let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], parkLedger:[], parkOpening:0, billings:[], measurements:[], billingPhotoDeleted:{}, deletedIds:[], textMemory:{clients:[],companies:[]}, myCompanies:[], tab:'dash' };
+let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], parkLedger:[], parkOpening:0, parkOpeningAt:0, reDel:{}, billings:[], measurements:[], billingPhotoDeleted:{}, deletedIds:[], textMemory:{clients:[],companies:[]}, myCompanies:[], tab:'dash' };
 // 開單公司（請款單／追加單抬頭與匯款資訊）；沒有資料時給一組預設，之後可到「設定」改
 const DEFAULT_MY_COMPANIES=[{id:'c-py',name:'品佑工程有限公司',taxId:'',addr:'',tel:'',bankName:'',bankBranch:'',bankAcctName:'',bankAcctNo:''}];
 const myCompanyList = () => (state.myCompanies&&state.myCompanies.length)?state.myCompanies:DEFAULT_MY_COMPANIES;
@@ -589,7 +601,7 @@ function rememberDeletedPhoto(id,url){
   state.billingPhotoDeleted=state.billingPhotoDeleted||{};
   state.billingPhotoDeleted[id]=[...new Set([...(state.billingPhotoDeleted[id]||[]),url])];
 }
-const APP_VERSION='vN2026.08.05d-billmerge'; // 版本號顯示在右上角，方便確認拿到新版
+const APP_VERSION='vN2026.12.29a-syncfix'; // 版本號顯示在右上角，方便確認拿到新版
 // 本地時區的今天（yyyy-mm-dd）。toISOString 是 UTC，台灣早上 8 點前會差一天
 function localISODate(d=new Date()){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 // 單價可打算式（例：1200*1.1）
@@ -706,6 +718,7 @@ function stampRecordChanges(forceAll=false){ // 新增或內容有變的紀錄�
 function recordDeletions(){
   const cur=collectIds();
   if(_prevIds){ const del=new Set(state.deletedIds||[]); const newlyDel=new Set(); _prevIds.forEach(id=>{ if(!cur.has(id)){ del.add(id); newlyDel.add(id); } }); state.deletedIds=[...del];
+    if(newlyDel.size && state.resurrected && (state.resurrected.ids||[]).length){ const rs=new Set(state.resurrected.ids); newlyDel.forEach(id=>{ if(rs.has(id)) (state.reDel=state.reDel||{})[id]=Date.now(); }); } // 救回後又刪的記時間，同步時才不會又被救回來
     if(newlyDel.size && state.resurrected && (state.resurrected.ids||[]).length) state.resurrected.ids=state.resurrected.ids.filter(id=>!newlyDel.has(id)); // 救回後又真的刪掉的，不再復活
   }
   _prevIds=cur;
@@ -731,6 +744,9 @@ function mergeCloudDoc(cd){
   const resEff=(resCloud.at>=keepRes.at)?resCloud:keepRes;
   const resActive=!!(resEff.at && (Date.now()-resEff.at)<7*86400000 && (resEff.ids||[]).length);
   const rSet=resActive?new Set(resEff.ids):null;
+  const reDel={...(state.reDel||{})}; Object.entries(cd.reDel||{}).forEach(([k,v])=>{ if(!(reDel[k]>=v)) reDel[k]=v; });
+  if(rSet) resEff.ids.forEach(id=>{ if(reDel[id]>resEff.at) rSet.delete(id); });
+  const openA={v:state.parkOpening,at:Number(state.parkOpeningAt)||0}, openB={v:Number(cd.parkOpening)||0,at:Number(cd.parkOpeningAt)||0}, memA=state.textMemory||{}, memB=cd.textMemory||{};
   const purgeDel=arr=>rSet?arr.filter(id=>!rSet.has(id)):arr;
   if(cloudTs>=localTs){
     applyData(cd); // 內含合併簽名/照片（會把 deletedIds 設成雲端的）
@@ -747,7 +763,9 @@ function mergeCloudDoc(cd){
     mergeDeletedTomb(cd.billingPhotoDeleted);
     if(cd.billingPhotos) mergeCloudPhotos(cd.billingPhotos);
   }
-  state.resurrected=resEff;
+  state.resurrected=resEff; state.reDel=reDel;
+  { const o=openA.at>openB.at?openA:(openB.at>openA.at?openB:(cloudTs>=localTs?openB:openA)); state.parkOpening=o.v; state.parkOpeningAt=o.at; } // 期初餘額：最後改的那次為準，不會被別台的舊畫面蓋回去
+  state.textMemory={clients:[...new Set([...(memA.clients||[]),...(memB.clients||[])])].slice(0,80),companies:[...new Set([...(memA.companies||[]),...(memB.companies||[])])].slice(0,80)};
   // 依紀錄刪除記號清一次各集合（applyData 套用的雲端資料可能含已刪的）
   const delR=new Set(state.deletedIds||[]);
   MERGE_COLLECTIONS.forEach(k=>{ state[k]=(state[k]||[]).filter(r=>!(r&&delR.has(r.id))); });
@@ -755,12 +773,14 @@ function mergeCloudDoc(cd){
   Object.entries(state.billingPhotoDeleted||{}).forEach(([id,urls])=>{
     if(billingPhotos[id]){ const s=new Set(urls); billingPhotos[id]=billingPhotos[id].filter(u=>!s.has(u)); if(!billingPhotos[id].length) delete billingPhotos[id]; }
   });
+  // 不屬於這本帳的簽名（以前從主系統混進來的）清掉
+  { const own=new Set((state.billings||[]).map(b=>b&&b.id)); Object.keys(billingSigs).forEach(id=>{ if(!own.has(id)&&!localSigPending[id]){ delete billingSigs[id]; delete billingSigsLocked[id]; delete billingSigMeta[id]; } }); }
   savePhotos();
   refreshPrevIds();
 }
 function mergeBillingSigs(inSigs={}, inLocked={}, inMeta={}){
   Object.keys(inSigs||{}).forEach(id=>{
-    if(localSigPending[id] && billingSigs[id]) return;
+    if(localSigPending[id]) return; // 這台剛簽或剛刪、還沒傳上去的，以這台為準（以前刪掉的會被雲端補回來）
     if(!inMeta[id] && billingSigs[id]) return;
     const incomingTs=Number((inMeta[id]||{}).updatedAt)||0;
     const localTs=Number((billingSigMeta[id]||{}).updatedAt)||0;
@@ -771,7 +791,7 @@ function mergeBillingSigs(inSigs={}, inLocked={}, inMeta={}){
     }
   });
   Object.keys(inLocked||{}).forEach(id=>{
-    if(!billingSigsLocked[id] && (!billingSigMeta[id] || !inMeta[id] || Number((inMeta[id]||{}).updatedAt)>=Number((billingSigMeta[id]||{}).updatedAt||0))) billingSigsLocked[id]=!!inLocked[id];
+    if(!localSigPending[id] && !billingSigsLocked[id] && (!billingSigMeta[id] || !inMeta[id] || Number((inMeta[id]||{}).updatedAt)>=Number((billingSigMeta[id]||{}).updatedAt||0))) billingSigsLocked[id]=!!inLocked[id];
   });
   try{ localStorage.setItem(LS_SIGS,JSON.stringify(billingSigs)); }catch(e){}
   try{ localStorage.setItem(LS_SIGS_LOCKED,JSON.stringify(billingSigsLocked)); }catch(e){}
@@ -825,7 +845,7 @@ function saveSig(id,url){
   billingSigs[id]=url;
   billingSigsLocked[id]=true;
   billingSigMeta[id]={updatedAt:Date.now()};
-  localSigPending[id]=true;
+  localSigPending[id]=true; saveSeq++;
   saveSigPending();
   try{ localStorage.setItem(LS_SIGS,JSON.stringify(billingSigs)); }catch(e){}
   try{ localStorage.setItem(LS_SIGS_LOCKED,JSON.stringify(billingSigsLocked)); }catch(e){}
@@ -835,7 +855,7 @@ function deleteSig(id){
   delete billingSigs[id];
   delete billingSigsLocked[id];
   delete billingSigMeta[id];
-  localSigPending[id]=true; // 刪除也要記成待同步，否則重開後雲端舊簽名會被補回來
+  saveSeq++; localSigPending[id]=true; // 刪除也要記成待同步，否則重開後雲端舊簽名會被補回來
   saveSigPending();
   try{ localStorage.setItem(LS_SIGS,JSON.stringify(billingSigs)); }catch(e){}
   try{ localStorage.setItem(LS_SIGS_LOCKED,JSON.stringify(billingSigsLocked)); }catch(e){}
@@ -901,7 +921,7 @@ function photoDisplayUrl(url){
 
 function applyData(d){
   if(!d) return;
-  state.employees=d.employees||[]; state.sites=d.sites||[]; state.attendance=d.attendance||[]; state.adjustments=d.adjustments||[]; state.loans=d.loans||[]; state.parkLedger=d.parkLedger||[]; state.parkOpening=Number(d.parkOpening)||0; state.payrollSnapshots=d.payrollSnapshots||[]; state.yearIncomeAdj=d.yearIncomeAdj||[]; state.billings=d.billings||[]; state.measurements=d.measurements||[]; state.billingPhotoDeleted=d.billingPhotoDeleted||{}; state.deletedIds=d.deletedIds||[]; if(d.resurrected&&Array.isArray(d.resurrected.ids)) state.resurrected={ids:d.resurrected.ids,at:Number(d.resurrected.at)||0}; else if(!state.resurrected) state.resurrected={ids:[],at:0}; state.textMemory=d.textMemory||{clients:[],companies:[]}; state.myCompanies=d.myCompanies||[];
+  state.employees=d.employees||[]; state.sites=d.sites||[]; state.attendance=d.attendance||[]; state.adjustments=d.adjustments||[]; state.loans=d.loans||[]; state.parkLedger=d.parkLedger||[]; state.parkOpening=Number(d.parkOpening)||0; state.parkOpeningAt=Number(d.parkOpeningAt)||0; state.reDel=d.reDel||{}; state.payrollSnapshots=d.payrollSnapshots||[]; state.yearIncomeAdj=d.yearIncomeAdj||[]; state.billings=d.billings||[]; state.measurements=d.measurements||[]; state.billingPhotoDeleted=d.billingPhotoDeleted||{}; state.deletedIds=d.deletedIds||[]; if(d.resurrected&&Array.isArray(d.resurrected.ids)) state.resurrected={ids:d.resurrected.ids,at:Number(d.resurrected.at)||0}; else if(!state.resurrected) state.resurrected={ids:[],at:0}; state.textMemory=d.textMemory||{clients:[],companies:[]}; state.myCompanies=d.myCompanies||[];
   state.employees.forEach(e=>{ if(e.active===undefined) e.active=true; });
   mergeBillingSigs(d.billingSigs||{}, d.billingSigsLocked||{}, d.billingSigMeta||{});
   if(d.billingPhotos) mergeCloudPhotos(d.billingPhotos);
@@ -913,7 +933,9 @@ function packData(){
     const driveUrls=(urls||[]).filter(u=>typeof u==='string'&&u.startsWith('http'));
     if(driveUrls.length) photosSync[id]=driveUrls;
   });
-  return {employees:state.employees,sites:state.sites,attendance:state.attendance,adjustments:state.adjustments,loans:state.loans,parkLedger:state.parkLedger,parkOpening:state.parkOpening,payrollSnapshots:state.payrollSnapshots||[],yearIncomeAdj:state.yearIncomeAdj||[],billings:state.billings,measurements:state.measurements,billingPhotoDeleted:state.billingPhotoDeleted||{},deletedIds:state.deletedIds||[],resurrected:state.resurrected||{ids:[],at:0},textMemory:state.textMemory,myCompanies:state.myCompanies||[],billingPhotos:photosSync,billingSigs,billingSigsLocked,billingSigMeta,savedAt:Date.now()};
+  // 只帶這本帳單據的簽名（以前會把主系統的簽名也混上雲端）
+  const ownB=new Set((state.billings||[]).map(b=>b&&b.id)), pick=o=>Object.fromEntries(Object.entries(o||{}).filter(([k])=>ownB.has(k)));
+  return {employees:state.employees,sites:state.sites,attendance:state.attendance,adjustments:state.adjustments,loans:state.loans,parkLedger:state.parkLedger,parkOpening:state.parkOpening,parkOpeningAt:state.parkOpeningAt||0,reDel:state.reDel||{},payrollSnapshots:state.payrollSnapshots||[],yearIncomeAdj:state.yearIncomeAdj||[],billings:state.billings,measurements:state.measurements,billingPhotoDeleted:state.billingPhotoDeleted||{},deletedIds:state.deletedIds||[],resurrected:state.resurrected||{ids:[],at:0},textMemory:state.textMemory,myCompanies:state.myCompanies||[],billingPhotos:pick(photosSync),billingSigs:pick(billingSigs),billingSigsLocked:pick(billingSigsLocked),billingSigMeta:pick(billingSigMeta),savedAt:Date.now()};
 }
 
 // 先讀本機快取（讓畫面秒開），再從雲端拉最新
@@ -925,9 +947,11 @@ async function loadCloud(){
   setCloud('讀取雲端中…');
   const useDoc=(cloudData,fromLegacy)=>{
     lastCloudTs=Number(cloudData.savedAt)||0;
-    const hadLocal=localDirty||fromLegacy;
+    let hadLocal=localDirty||fromLegacy||Object.keys(localSigPending).length>0;
     mergeCloudDoc(cloudData); // 逐筆(依id)合併雲端＋本機，兩邊資料都保留、不互相覆蓋
-    try{ localStorage.setItem(LS, JSON.stringify(packData())); }catch(e){}
+    // 這台有、雲端沒有的（例如以前退回舊雲端、其實沒傳到的）→ 補上傳
+    { const c=new Set(); MERGE_COLLECTIONS.forEach(k=>(Array.isArray(cloudData[k])?cloudData[k]:[]).forEach(r=>{ if(r&&r.id!=null) c.add(r.id); })); if([...collectIds()].some(id=>!c.has(id))) hadLocal=true; }
+    persistMainLocal(JSON.stringify(packData()),hadLocal);
     if(hadLocal){
       // 有未上傳資料（或剛從舊雲端搬進來）→ 把合併後的完整版寫進 Firestore
       localDirty=true;
@@ -955,7 +979,7 @@ async function loadCloud(){
     }
   } catch(e){
     if(e&&e.locked) setCloud('🔒 雲端已加密未解鎖（僅本機使用；重新整理可再輸入密碼）');
-    else setCloud('雲端讀取失敗（顯示本機資料）');
+    else { setCloud('雲端讀取失敗（顯示本機資料）'); if(localDirty) scheduleRetry(); }
   }
   render();
 }
@@ -989,7 +1013,7 @@ function importBackup(file){
       const cnt=`員工${(data.employees||[]).length}・出工${(data.attendance||[]).length}・請款${(data.billings||[]).length}・計量${(data.measurements||[]).length}`;
       if(!confirm(`確定用這個備份「覆蓋」目前的資料嗎？${when}\n內容：${cnt}\n\n這會取代現在畫面上的所有資料，且無法復原。建議還原前先「匯出備份」現況以防萬一。`)) return;
       if(data._fullPhotos){ try{ billingPhotos=data._fullPhotos; savePhotos(); }catch(e){} }
-      applyData(data);
+      applyData(data); state.parkOpeningAt=Date.now();
       // 匯入視為「刻意還原」：從刪除記號移除並標記救回，7 天內同步不會被再刪
       const rIds=[...collectIds()];
       state.resurrected={ids:rIds,at:Date.now()};
@@ -1040,19 +1064,46 @@ function rescueFromDailySnapshot(day){
   alert('已救回 '+added+' 筆（'+detail.join('、')+'），其他裝置同步後也會恢復。');
 }
 let storageWarningShown=false;
-function persistMainLocal(payload){
-  try{ localStorage.setItem(LS_DIRTY,'1'); localStorage.setItem(LS,payload); return true; }
+// 本機空間（所有系統共用約 5MB）滿了：把每日舊快照、救援備份搬到容量大很多的 IndexedDB，不是刪掉。
+// 每個系統最新的一份快照留在原處；搬好確認寫入成功才移除原本的。
+let _freeing=null;
+function _archiveDb(){ return new Promise((ok,no)=>{ const r=indexedDB.open('pm_archive',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); r.onblocked=()=>no(new Error('blocked')); }); }
+function freeLocalSpace(){
+  if(_freeing) return _freeing;
+  _freeing=(async()=>{
+    const by={}, move=[];
+    for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i), m=/^(pinyou|pmnew|pm2)_snap_/.exec(k||''); if(m) (by[m[1]]=by[m[1]]||[]).push(k); else if(k==='pm_lost_local_v1') move.push(k); }
+    Object.values(by).forEach(a=>{ a.sort(); a.pop(); move.push(...a); });
+    if(!move.length) return 0;
+    const db=await _archiveDb(), vals=move.map(k=>[k,localStorage.getItem(k)]);
+    await new Promise((ok,no)=>{ const t=db.transaction('kv','readwrite'), s=t.objectStore('kv');
+      vals.forEach(([k,v])=>s.put({at:Date.now(),data:v},k==='pm_lost_local_v1'?k+'_'+Date.now():k));
+      const c=s.openCursor(); c.onsuccess=()=>{ const x=c.result; if(!x) return; if(Date.now()-(x.value&&x.value.at||0)>60*86400000) x.delete(); x.continue(); }; // 搬過去滿 60 天才清
+      t.oncomplete=ok; t.onerror=t.onabort=()=>no(t.error); });
+    db.close(); let n=0;
+    vals.forEach(([k,v])=>{ if(localStorage.getItem(k)===v){ n+=v.length; localStorage.removeItem(k); } });
+    return n;
+  })().catch(()=>0).finally(()=>{ _freeing=null; });
+  return _freeing;
+}
+function persistMainLocal(payload,markDirty=true){
+  try{ if(markDirty) localStorage.setItem(LS_DIRTY,'1'); localStorage.setItem(LS,payload); return true; }
   catch(e){
-    setCloud('本機儲存空間不足，請保持網路並匯出備份');
-    if(!storageWarningShown){ storageWarningShown=true; setTimeout(()=>alert('本機儲存空間不足，這次資料可能只能暫時留在畫面。請保持網路、確認顯示「已同步」，並盡快匯出備份。'),0); }
+    freeLocalSpace().then(()=>{ try{ localStorage.setItem(LS,JSON.stringify(packData())); }
+      catch(e2){ setCloud('本機儲存空間不足，請保持網路並匯出備份');
+        if(!storageWarningShown){ storageWarningShown=true; setTimeout(()=>alert('這台裝置的瀏覽器空間滿了，資料改以雲端為準。請確認右上角顯示「已同步」再關閉，並匯出備份。'),0); } } });
     return false;
   }
 }
+let saveSeq=0, retryTimer=null, retryN=0; // saveSeq：每次存檔加一，上傳完要對，途中有沒有又存新的
+// 沒傳成功自動補傳：10 秒、30 秒、之後每分鐘
+function scheduleRetry(){ if(retryTimer) return; const w=[10000,30000][retryN]||60000; retryN++; retryTimer=setTimeout(()=>{ retryTimer=null; if(localDirty||Object.keys(localSigPending).length) pushCloud(); },w); }
+window.addEventListener('online',()=>{ if(localDirty||Object.keys(localSigPending).length) pushCloud(); });
 function saveData(){
   // 本機立即存（不怕當掉）
   stampRecordChanges(); // 有變動的紀錄蓋時間戳，合併時「新的贏」
   recordDeletions(); // 偵測刪除，記入刪除記號，避免合併時被補回
-  localDirty=true;
+  localDirty=true; saveSeq++;
   persistMainLocal(JSON.stringify(packData()));
   refreshRecordBaseline();
   keepDailySnapshot();
@@ -1065,11 +1116,10 @@ async function pushCloud(){
   if(saving){ pendingSave=true; return; }
   if(!localDirty && Object.keys(localSigPending).length===0){ if(!/未解鎖|加密/.test(cloudStatus||'')) setCloud('已同步'); return; }
   saving=true;
-  let payloadKB=0, getOK=false; // 診斷用：資料大小、讀取是否也失敗
+  let payloadKB=0, getOK=false, sent=saveSeq; // 診斷用：資料大小、讀取是否也失敗
   try {
-    // 先把雲端最新的合併進來，再整份寫回 → 多裝置同時改也不會互相蓋掉
-    let lockedAbort=false;
-    try{
+    // 先讀雲端最新的合併進來再寫回。讀不到就不寫：沒合併就整份寫上去，會蓋掉別台剛存的
+    for(let attempt=0;attempt<3;attempt++){
       const got=await fsGet(); getOK=true;
       if(got.ok){
         const cd=JSON.parse(got.data);
@@ -1077,22 +1127,26 @@ async function pushCloud(){
         mergeCloudDoc(cd);
         lastCloudTs=Number(cd.savedAt)||lastCloudTs;
       }
-    }catch(e){ if(e&&e.locked) lockedAbort=true; }
-    if(lockedAbort){ setCloud('🔒 已加密未解鎖，暫停上傳（資料已存本機）'); saving=false; return; } // 未解鎖不推，避免明文蓋掉密文
-    const plain=JSON.stringify(packData());
-    try{ localStorage.setItem(LS,plain); }catch(e){} // 本機維持明文
-    let via='';
-    try{ payloadKB=await fsSet(plain); }
-    catch(fe){
-      // Firestore 寫不進去 → 退回舊 GAS（它沒有 1MB 上限），資料才不會卡在單機
-      payloadKB=await gasSetLegacy(plain);
-      via=fe&&fe.tooBig?`（暫用舊雲端・${payloadKB}KB 超過 Firebase 上限）`:'（暫用舊雲端）';
+      const plain=JSON.stringify(packData()); sent=saveSeq;
+      persistMainLocal(plain); // 本機維持明文
+      try{ payloadKB=await fsSet(plain,got.ok?got.updateTime:false); break; }
+      catch(fe){
+        if(fe&&fe.conflict&&attempt<2){ setCloud('別台剛存過，重新合併中…'); continue; }
+        if(fe&&fe.tooBig){ try{ await gasSetLegacy(plain); fe.backup=true; }catch(e){} } // 太大放不進去：舊雲端留一份保險，但別台看不到，不能當作已同步
+        throw fe;
+      }
     }
-    localSigPending={}; saveSigPending(); localDirty=false;
-    try{ localStorage.removeItem(LS_DIRTY); }catch(e){}
+    retryN=0;
+    if(saveSeq!==sent) pendingSave=true; // 上傳途中又存了新的，不能當作已同步
+    else { localSigPending={}; saveSigPending(); localDirty=false; try{ localStorage.removeItem(LS_DIRTY); }catch(e){} }
     lastCloudTs=Date.now();
-    setCloud('已同步'+via);
-  } catch(e){ setCloud('雲端儲存失敗：'+String((e&&e.message)||e).slice(0,28)+`・資料${payloadKB}KB・讀取${getOK?'OK':'也失敗'}`); }
+    setCloud(pendingSave?'還有新資料，繼續上傳…':'已同步');
+  } catch(e){
+    pendingSave=false;
+    if(e&&e.locked) setCloud('🔒 已加密未解鎖，暫停上傳（資料已存本機）'); // 未解鎖不推，避免明文蓋掉密文
+    else if(e&&e.tooBig) setCloud(`⚠ 資料太大（${e.kb}KB），沒有同步到別台${e.backup?'，已另存備份':''}，請匯出備份`);
+    else { setCloud('⚠ 尚未上傳，會自動重試：'+String((e&&e.message)||e).slice(0,28)+`・讀取${getOK?'OK':'失敗'}`); scheduleRetry(); }
+  }
   saving=false;
   if(pendingSave){ pendingSave=false; pushCloud(); }
 }
@@ -1115,7 +1169,7 @@ function computeRecords(records){
   const out={};
   Object.values(byKey).forEach(group=>{
     const attended=group.filter(r=>(Number(r.hours)||0)>0);
-    const totalAllowance=group.filter(r=>r.night).length*400;
+    const totalAllowance=group.some(r=>r.night)?400:0; // 一天只算一次，同一天跑兩個案場也是 400
     group.forEach(r=>{
       const daily=Number(r.dailyRate)||0, hourly=daily/8, h=Number(r.hours)||0;
       const ot=Number(r.overtime)||0;
@@ -1320,7 +1374,9 @@ function buildPayroll(from,to){
     e.systemAddTotal=e.systemAdds.reduce((s,a)=>s+(Number(a.amount)||0),0);
     e.addTotal=e.manualAddTotal+e.systemAddTotal;
     e.dedTotal=e.deds.reduce((s,a)=>s+(Number(a.amount)||0),0);
-    e.net=e.gross+e.addTotal-e.dedTotal;
+    const rawNet=e.gross+e.addTotal-e.dedTotal;
+    e.net=Math.max(0,rawNet);
+    e.unpaidDed=Math.max(0,-rawNet); // 扣的比賺的多：實發 0，另外提醒還有多少沒扣到
   });
   return byEmp;
 }
@@ -1565,7 +1621,7 @@ function viewPayroll(){
       <td class="num">${e.days.size}</td><td class="num">${gongStr(e.hours)}</td>
       <td class="num">${money(e.gross)}</td>
       <td class="num" style="color:var(--accent)">${e.addTotal?'+'+money(e.addTotal):'—'}</td>
-      <td class="num" style="color:var(--danger)">${e.dedTotal?'−'+money(e.dedTotal):'—'}</td>
+      <td class="num" style="color:var(--danger)">${e.dedTotal?'−'+money(e.dedTotal):'—'}${e.unpaidDed>0?`<div style="font-size:10px;font-weight:700">尚有 ${money(e.unpaidDed)} 沒扣到</div>`:''}</td>
       <td class="num" style="font-weight:600">${money(e.net)}</td>
       <td><button class="act" data-payslip="${id}">明細單</button></td></tr>`;
   };
@@ -2405,7 +2461,7 @@ function bind(){
   });
 
   // 品佑收支明細
-  const pOpen=document.getElementById('park-opening'); if(pOpen) pOpen.onchange=()=>{ const v=parseFloat(pOpen.value); state.parkOpening=isNaN(v)?0:v; saveData(); render(); };
+  const pOpen=document.getElementById('park-opening'); if(pOpen) pOpen.onchange=()=>{ const v=parseFloat(pOpen.value); state.parkOpening=isNaN(v)?0:v; state.parkOpeningAt=Date.now(); saveData(); render(); };
   const pAdd=document.getElementById('park-add');
   if(pAdd) pAdd.onclick=()=>{
     const date=document.getElementById('park-date').value;
@@ -2438,7 +2494,17 @@ function bind(){
 }
 
 // ---- PDF 匯出（以列印視窗產生，可存成 PDF 或直接列印）----
+const mdOf=d=>{ const t=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})$/)||localISODate().match(/^(\d{4})-(\d{2})-(\d{2})$/); return t[2]+'-'+t[3]; };
+const _pageTitle=document.title;
+const pdfName=t=>String(t||'').replace(/[\\/:*?"<>|\r\n]+/g,'-').replace(/\s+/g,' ').trim().slice(0,80)||_pageTitle;
+function billPdfName(ids){
+  const l=(ids||[]).map(id=>state.billings.find(b=>b.id===id)).filter(Boolean), one=a=>[...new Set(a)].length===1?a[0]:''; if(!l.length) return '單據';
+  const type=one(l.map(b=>b.docType||'請款單'))||'請款追加單';
+  if(l.length===1) return [mdOf(l[0].date),type,l[0].site,String(l[0].note||'').split(/\r?\n/)[0].trim().slice(0,20)].filter(Boolean).join(' ');
+  return [mdOf(''),type,one(l.map(b=>b.site))||one(l.map(b=>parentSiteName(b.site)))||'多案場',`共${l.length}張`].join(' ');
+}
 function printHTML(title, inner, opts){
+  document.title=pdfName(title); // 存成 PDF 時瀏覽器拿它當檔名，關閉後還原
   const old=document.getElementById('print-overlay'); if(old) old.remove();
   const ov=document.createElement('div');
   ov.id='print-overlay';
@@ -2451,7 +2517,7 @@ function printHTML(title, inner, opts){
     <div class="pdoc">${inner}</div>`;
   document.body.appendChild(ov);
   document.getElementById('po-print').onclick=()=>window.print();
-  document.getElementById('po-close').onclick=()=>ov.remove();
+  document.getElementById('po-close').onclick=()=>{ ov.remove(); document.title=_pageTitle; };
   ov.scrollTop=0;
 }
 
@@ -2463,7 +2529,7 @@ function exportSummaryPDF(){
   const rows=ids.map(id=>{ const e=byEmp[id]; gG+=e.gross;gA+=e.addTotal;gD+=e.dedTotal;gN+=e.net;
     return `<tr><td>${esc(empName(id))}</td><td class="num">${e.days.size}</td><td class="num">${gongStr(e.hours)}</td>
       <td class="num">${money(e.gross)}</td><td class="num">${e.addTotal?money(e.addTotal):'-'}</td>
-      <td class="num">${e.dedTotal?money(e.dedTotal):'-'}</td><td class="num">${money(e.net)}</td></tr>`;
+      <td class="num">${e.dedTotal?money(e.dedTotal):'-'}${e.unpaidDed>0?`<div style="font-size:10px;font-weight:700">尚有 ${money(e.unpaidDed)} 沒扣到</div>`:''}</td><td class="num">${money(e.net)}</td></tr>`;
   }).join('');
   const inner=`<h1>薪資總表</h1>
     <div class="meta">計薪期間：${state.payFrom||'起始'} ～ ${state.payTo||'迄今'}　|　列印日期：${localISODate()}　|　共 ${ids.length} 人</div>
@@ -2472,7 +2538,7 @@ function exportSummaryPDF(){
       <tr class="total-row"><td>合計</td><td class="num"></td><td class="num"></td><td class="num">${money(gG)}</td><td class="num">${money(gA)}</td><td class="num">${money(gD)}</td><td class="num">${money(gN)}</td></tr>
     </tbody></table>
     <p class="sub">基本工資＝正常工時薪資；加項＝出差外宿津貼＋加班費＋手動加項；實發＝基本工資＋加項−扣項。金額四捨五入至整數。</p>`;
-  printHTML('薪資總表 '+(state.payFrom||''), inner);
+  printHTML(mdOf(state.payTo)+' 薪資總表', inner);
 }
 
 function exportPayslipPDF(empId){
@@ -2531,11 +2597,12 @@ function exportPayslipPDF(empId){
       <tr><td>基本工資</td><td class="num">${money(e.gross)}</td></tr>
       <tr><td>加項合計</td><td class="num add-amt">+${money(e.addTotal)}</td></tr>
       <tr><td>扣項合計</td><td class="num ded-amt">−${money(e.dedTotal)}</td></tr>
+      ${e.unpaidDed>0?`<tr><td>超過本期薪資、尚未扣除</td><td class="num ded-amt">${money(e.unpaidDed)}</td></tr>`:''}
       <tr class="total-row"><td>實發金額</td><td class="num">${money(e.net)}</td></tr>
     </tbody></table>
     <div class="sign"><div>員工簽收</div><div>主管核章</div></div>
     <p class="sub">本明細之日薪採各筆出工登記當時鎖定金額；基本工資以時薪（日薪÷8）×正常工時計；加班費以加班時數 × 時薪 × 1.33 計；出差外宿津貼每晚400元。金額四捨五入至整數。</p></div>`;
-  printHTML('薪資明細單 '+esc(empName(empId)), inner);
+  printHTML(mdOf(state.payTo)+' 薪資明細單 '+empName(empId), inner);
 }
 
 // 案場成本明細 PDF
@@ -2561,7 +2628,7 @@ function exportSitesPDF(){
       <tr class="total-row"><td>合計</td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num">${money(grand)}</td></tr>
     </tbody></table>
     <p class="sub">總成本＝期初人事成本（歷史抄入）＋系統內登記出勤的工資與津貼。金額四捨五入至整數。</p>`;
-  printHTML('案場成本明細', inner);
+  printHTML(mdOf('')+' 案場成本明細', inner);
 }
 
 // ---- 借支 ----
@@ -2572,7 +2639,7 @@ function snapshotPayroll(){
   const byEmp=buildPayroll(from,to);
   const ids=Object.keys(byEmp);
   if(ids.length===0){ alert('本期沒有員工薪資資料，無法存檔。'); return; }
-  const rows=ids.map(id=>{ const e=byEmp[id]; return {empId:id, name:empName(id), days:e.days.size, hours:e.hours, gross:e.gross, addTotal:e.addTotal, dedTotal:e.dedTotal, net:e.net}; })
+  const rows=ids.map(id=>{ const e=byEmp[id]; return {empId:id, name:empName(id), days:e.days.size, hours:e.hours, gross:e.gross, addTotal:e.addTotal, dedTotal:e.dedTotal, unpaidDed:e.unpaidDed||0, net:e.net}; })
     .sort((a,b)=>b.net-a.net);
   const totals={ gross:rows.reduce((s,r)=>s+r.gross,0), add:rows.reduce((s,r)=>s+r.addTotal,0), ded:rows.reduce((s,r)=>s+r.dedTotal,0), net:rows.reduce((s,r)=>s+r.net,0) };
   state.payrollSnapshots=state.payrollSnapshots||[];
@@ -2597,7 +2664,7 @@ function printSnapshot(id){
   const sp=(state.payrollSnapshots||[]).find(x=>x.id===id); if(!sp) return;
   const rows=(sp.rows||[]).map(r=>`<tr><td>${esc(r.name)}</td><td class="num">${r.days}</td><td class="num">${gongStr(r.hours)}</td>
     <td class="num">${money(r.gross)}</td><td class="num">${r.addTotal?money(r.addTotal):'-'}</td>
-    <td class="num">${r.dedTotal?money(r.dedTotal):'-'}</td><td class="num">${money(r.net)}</td></tr>`).join('');
+    <td class="num">${r.dedTotal?money(r.dedTotal):'-'}${r.unpaidDed>0?`<div style="font-size:10px">尚有 ${money(r.unpaidDed)} 沒扣到</div>`:''}</td><td class="num">${money(r.net)}</td></tr>`).join('');
   const t=sp.totals||{};
   const inner=`<h1>薪資總表（已鎖定存檔）</h1>
     <div class="meta">計薪期間：${sp.from} ～ ${sp.to}　|　存檔時間：${new Date(sp.createdAt).toLocaleString()}　|　共 ${(sp.rows||[]).length} 人</div>
@@ -2606,7 +2673,7 @@ function printSnapshot(id){
       <tr class="total-row"><td>合計</td><td class="num"></td><td class="num"></td><td class="num">${money(t.gross||0)}</td><td class="num">${money(t.add||0)}</td><td class="num">${money(t.ded||0)}</td><td class="num">${money(t.net||0)}</td></tr>
     </tbody></table>
     <p class="sub">此為結算當時凍結的數字，之後修改出勤／調整項不會改變本存檔。</p>`;
-  printHTML('薪資總表存檔 '+sp.from, inner, {landscape:true});
+  printHTML(mdOf(sp.to)+' 薪資總表存檔', inner, {landscape:true});
 }
 function loanRepaid(loanId){
   const bySalary=state.adjustments.filter(a=>a.loanId===loanId && a.kind==='ded').reduce((s,a)=>s+(Number(a.amount)||0),0);
@@ -3009,7 +3076,7 @@ function buildMergedBillingDocHTML(ids){
 }
 function printMergedBillingDocs(ids){
   const html=buildMergedBillingDocHTML(ids); if(!html) return;
-  printHTML('合併列印', `<div data-docfit="1">${html}</div>`);
+  printHTML(billPdfName(ids)+' 合併', `<div data-docfit="1">${html}</div>`);
 }
 // 匯款資訊區塊（開單公司有填才顯示）
 function billBankInfoHtml(c){
@@ -3072,14 +3139,14 @@ async function trimOverlaySignatures(ov){
 }
 function printBillingDoc(id){
   const html=buildBillingDocHTML(id); if(!html) return;
-  printHTML('單據列印', `<div data-docfit="1">${html}</div>`);
+  printHTML(billPdfName([id]), `<div data-docfit="1">${html}</div>`);
   const ov=document.getElementById('print-overlay');
   if(ov){ smartFitBillingPhotos(ov); trimOverlaySignatures(ov); }
 }
 function printBillingDocs(ids){
   const pages=ids.map((id,i)=>`<div data-docfit="1" ${i?'style="page-break-before:always;padding-top:12mm"':''}>${buildBillingDocHTML(id)}</div>`).join('');
   if(!pages) return;
-  printHTML('批次列印', pages);
+  printHTML(billPdfName(ids), pages);
   const ov=document.getElementById('print-overlay');
   if(ov){ smartFitBillingPhotos(ov); trimOverlaySignatures(ov); }
 }
@@ -3106,7 +3173,7 @@ function printMeasurementsPDF(ids){
     <div class="meta">列印日：${localISODate()}　|　筆數：${list.length}　|　總額：${money(total)}</div>
     ${sections}
     <table style="margin-top:14px"><tbody><tr class="total-row"><td>計量總額</td><td class="num">${money(total)}</td></tr></tbody></table>`;
-  printHTML('計量明細', inner);
+  printHTML([mdOf(''),'計量明細',Object.keys(groups).length===1?Object.keys(groups)[0]:'多案場'].join(' '), inner);
 }
 function openFullscreenSign(onSaved){
   const old=document.getElementById('sig-overlay'); if(old) old.remove();
@@ -3238,7 +3305,7 @@ function exportParkPDF(){
       <tr class="total-row"><td colspan="2">區間淨額（收−支）</td><td class="num" colspan="2">${money(tin-tout)}</td></tr>
     </tbody></table>
     <p class="sub">金額四捨五入至整數。</p>`;
-  printHTML('品佑收支明細', inner);
+  printHTML(mdOf(parkTo)+' 品佑收支明細', inner);
 }
 
 function openSidebar(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('scrim').classList.add('show'); }
