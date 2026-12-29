@@ -475,6 +475,11 @@
      頁首頁尾（網頁標題／網址／頁碼）就又跑出來 */
   @page { size: A4; margin: 0; }
   @page landscapePage { size: A4 landscape; margin: 0; }
+  /* 標題列：文字放不下就省略，不擠成直排、不超出畫面 */
+  .top h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .top>div{min-width:0} #cloud-refresh,#cloud-diag{white-space:nowrap;flex-shrink:0}
+  #cloud-status{max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media(max-width:600px){ .top{gap:8px;padding-left:12px!important;padding-right:12px!important} .top>div{gap:6px!important} #cloud-status{max-width:20vw;font-size:10px!important} #app-version{font-size:9px!important} #cloud-refresh,#cloud-diag{padding:4px 8px!important;font-size:11px!important} }
 </style>
 </head>
 <body>
@@ -517,7 +522,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29s-loanshort';
+const APP_VERSION = 'v2026.12.29t-daynote';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', fundA:'', fundB:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -2273,7 +2278,7 @@ async function diagCloud(){
     setCloud(`✓ 雲端連線正常(${ms}ms)｜雲端存檔:${when}｜計量${(cd.measurements||[]).length}筆｜雲端容量 ${cloudKB}/880KB｜${localUsageText()}`);
   }catch(e){ setCloud('診斷失敗：'+String(e&&e.message||e).slice(0,70)); }
 }
-function setCloud(s){ cloudStatus=s; const el=document.getElementById('cloud-status'); if(el) el.textContent=s; }
+function setCloud(s){ cloudStatus=s; const el=document.getElementById('cloud-status'); if(el){ el.textContent=s; el.title=s; el.onclick=()=>{ if(el.scrollWidth>el.clientWidth) alert(cloudStatus); }; } } // 放不下會省略，點一下看全文
 
 // 保留舊名稱相容
 function loadData(){ loadLocal(); }
@@ -2505,6 +2510,15 @@ function render(onlyIfChanged){
   _focusRestore(_fs);
 }
 
+// 名字下面的「今天已有：B案 8h」。siteId 有給且同案場已登記過 → 紅字，最可能是重複
+function empDayText(eid,date){ return state.attendance.filter(r=>r.empId===eid&&r.date===date).map(r=>r.kind==='leave'?'請假'+(r.half?'半天':''):r.kind&&r.kind!=='work'?'休假':siteName(r.siteId)+' '+(Number(r.hours)||0)+'h'+(Number(r.overtime)?'+'+r.overtime+'h加班':'')).join('、'); }
+function empDaySpan(eid,date){ const t=empDayText(eid,date), site=entryByMode==='site'?entrySitePick:'', same=site&&state.attendance.some(r=>r.empId===eid&&r.date===date&&r.siteId===site);
+  return `<span data-empday="${eid}" style="display:${t?'block':'none'};font-size:11px;line-height:1.35;color:${same?'var(--danger)':'var(--muted)'}">${t?'今天已有：'+esc(t):''}</span>`; }
+function refreshEmpDay(){
+  const d=(document.getElementById('f-date')||{}).value; if(!d) return;
+  document.querySelectorAll('[data-empday]').forEach(x=>{ x.outerHTML=empDaySpan(x.dataset.empday,d); });
+  const one=document.getElementById('emp-daynote'), fe=document.getElementById('f-emp'); if(one&&fe){ const t=empDayText(fe.value,d); one.innerHTML=t?`⚠ ${esc(empName(fe.value))} 今天已有：${esc(t)}`:''; one.style.display=t?'':'none'; }
+}
 function entryTodayNoteInner(cs,cd){
   if(!cs) return '';
   const done=state.attendance.filter(r=>r.date===cd&&r.siteId===cs);
@@ -2515,10 +2529,11 @@ function entryTodayNoteInner(cs,cd){
   return `<div class="sub">📋 ${esc(siteName(cs))}・${esc(cd)} 尚無人登記。</div>`;
 }
 function refreshEntryTodayNote(){
+  refreshEmpDay();
   const el=document.getElementById('entry-today-note'); if(!el) return;
-  const fd=document.getElementById('f-date'), fs=document.getElementById('f-site');
+  const fd=document.getElementById('f-date'), fs=document.getElementById('es-site');
   const cd=(fd&&fd.value)|| entryDate || localISODate();
-  const cs=(fs&&fs.value)|| entrySite || '';
+  const cs=fs?fs.value:''; // 只有「依案場」模式才有選定的案場；依員工模式看名字下面的提示
   el.innerHTML=entryTodayNoteInner(cs,cd);
 }
 function viewEntry(){
@@ -2540,7 +2555,7 @@ function viewEntry(){
   }
   const today=localISODate();
   const curDate=entryDate||today;
-  const curSite=entrySite|| (activeSites[0]?activeSites[0].id:'');
+  const curSite=entryByMode==='site'&&entryKind==='work'?entrySitePick:'';
   // 今天(所選日期)這個案場已登記哪幾位
   const todayNote=`<div id="entry-today-note" style="margin:8px 0 0">${entryTodayNoteInner(curSite,curDate)}</div>`;
   const comp=computeRecords(state.attendance);
@@ -2654,7 +2669,7 @@ function viewEntry(){
     <div class="f-leave-only" style="display:${entryKind!=='work'?'':'none'}">
       <div style="margin:8px 0 4px;font-size:13px;font-weight:600;color:var(--muted)">一次登記多人就勾這裡（都不勾＝只登記上面選的那一位）</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px">
-        ${activeEmps.map(e=>`<label style="display:flex;align-items:center;gap:5px;padding:6px 12px;border:1.5px solid var(--line2);border-radius:10px;cursor:pointer;font-size:13px"><input type="checkbox" data-empick="${e.id}" ${entryEmpPick[e.id]?'checked':''} style="width:16px;height:16px">${esc(e.name)}</label>`).join('')}
+        ${activeEmps.map(e=>`<label style="display:flex;align-items:center;gap:5px;padding:6px 12px;border:1.5px solid var(--line2);border-radius:10px;cursor:pointer;font-size:13px"><input type="checkbox" data-empick="${e.id}" ${entryEmpPick[e.id]?'checked':''} style="width:16px;height:16px"><span>${esc(e.name)}${empDaySpan(e.id,curDate)}</span></label>`).join('')}
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
         <button class="act" id="lv-selall" style="border:1px solid var(--accent);border-radius:8px;padding:0 14px;height:34px;color:var(--accent)">全選員工</button>
@@ -2666,6 +2681,7 @@ function viewEntry(){
         <button class="act" id="emode-site" style="font-size:13px;padding:0 14px;height:34px;${entryByMode==='site'?'background:#ede9fe;color:#4338ca;font-weight:700':''}">依案場·多員工</button>
       </div>
       ${entryByMode==='emp'?`
+      <div id="emp-daynote" class="sub" style="display:none;margin:0 0 8px;padding:7px 10px;background:var(--warn-bg);color:var(--warn-ink);border-radius:8px"></div>
       <div style="margin:6px 0 2px;font-size:13px;font-weight:600;color:var(--muted)">案場明細（可加多個）— 上方選的「員工」跑這些案場</div>
       <div id="entry-lines">${linesHtml}</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
@@ -2682,7 +2698,7 @@ function viewEntry(){
       </div>
       <div style="margin:8px 0 4px;font-size:13px;font-weight:600;color:var(--muted)">選擇員工（可多選）</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px">
-        ${activeEmps.map(e=>`<label style="display:flex;align-items:center;gap:5px;padding:6px 12px;border:1.5px solid var(--line2);border-radius:10px;cursor:pointer;font-size:13px"><input type="checkbox" data-empick="${e.id}" ${entryEmpPick[e.id]?'checked':''} style="width:16px;height:16px">${esc(e.name)}</label>`).join('')}
+        ${activeEmps.map(e=>`<label style="display:flex;align-items:center;gap:5px;padding:6px 12px;border:1.5px solid var(--line2);border-radius:10px;cursor:pointer;font-size:13px"><input type="checkbox" data-empick="${e.id}" ${entryEmpPick[e.id]?'checked':''} style="width:16px;height:16px"><span>${esc(e.name)}${empDaySpan(e.id,curDate)}</span></label>`).join('')}
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
         <button class="act" id="es-selall" style="border:1px solid var(--accent);border-radius:8px;padding:0 14px;height:38px;color:var(--accent)">全選員工</button>
@@ -3713,7 +3729,7 @@ function bind(){
     fDate.onchange=()=>{ entryDate=fDate.value; refreshEntryTodayNote(); };
     fDate.onblur=()=>{ entryDate=fDate.value; const fe=document.getElementById('f-emp'); if(fe) entryEmp=fe.value; refreshEntryTodayNote(); };
   }
-  const fEmp=document.getElementById('f-emp'); if(fEmp) fEmp.onchange=()=>{ entryEmp=fEmp.value; };
+  const fEmp=document.getElementById('f-emp'); if(fEmp){ fEmp.onchange=()=>{ entryEmp=fEmp.value; refreshEmpDay(); }; refreshEmpDay(); }
   const fKind=document.getElementById('f-kind'); if(fKind) fKind.onchange=()=>{
     entryKind=fKind.value;
     const show=fKind.value==='work';
@@ -3837,6 +3853,7 @@ function bind(){
     boxes.forEach(cb=>{ cb.checked=!allChecked; if(cb.checked) entryEmpPick[cb.dataset.empick]=true; else delete entryEmpPick[cb.dataset.empick]; });
     esSelall.textContent=allChecked?'全選員工':'取消全選';
   };
+  const esSite=document.getElementById('es-site'); if(esSite) esSite.addEventListener('change',()=>{ entrySitePick=esSite.value; refreshEntryTodayNote(); });
   const esAdd=document.getElementById('es-add');
   if(esAdd) esAdd.onclick=()=>{
     const date=document.getElementById('f-date').value;
