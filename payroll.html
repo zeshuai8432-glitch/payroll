@@ -459,6 +459,71 @@
   #print-overlay .bluedoc tr.flag-r td { background: #FEE2E2 !important; }
   #print-overlay .bluedoc tr.flag-b td { background: #DBEAFE !important; }
   #print-overlay .bluedoc .foot { margin-top: 22px; padding-top: 8px; border-top: 2px solid #1E3A8A; font-size: 11px; color: #64748B; display: flex; justify-content: space-between; }
+  /* ── 多品項單據編輯（請款單／追加單／報價單共用）── */
+  .de-line { border:1px solid var(--line2,#d9dde3); border-radius:10px; padding:10px; margin-top:8px; display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; }
+  .de-line label { display:block; font-size:11.5px; color:var(--muted); margin-bottom:3px; }
+  .de-line input { width:100% !important; min-width:0 !important; box-sizing:border-box; }
+  .de-line .de-no { flex:0 0 20px; align-self:center; color:var(--muted); font-weight:700; text-align:center; }
+  .de-line .de-item { flex:4 1 220px; }
+  .de-line .de-s { flex:1 1 64px; max-width:110px; }
+  .de-line .de-p { flex:1 1 100px; max-width:150px; }
+  .de-line .de-r { flex:2 1 120px; }
+  .de-line .de-amt { flex:1 0 90px; text-align:right; font-weight:700; font-size:15px; padding-bottom:8px; font-variant-numeric:tabular-nums; }
+  .de-line .de-btn { display:flex; gap:4px; }
+  .de-tot { margin-top:12px; text-align:right; font-size:14px; line-height:1.8; }
+  .de-tot b { font-size:19px; }
+  .de-line .act { min-width:36px; }
+  #doc-editor { scroll-margin-top:84px; }
+  #doc-editor textarea { width:100%; box-sizing:border-box; border:1px solid var(--line2,#d9dde3); border-radius:10px; padding:8px 12px; font:inherit; font-size:14px; }
+  @media (max-width:640px){
+    .de-line input { padding-left:8px !important; padding-right:6px !important; }
+    .de-line .de-item { flex:1 1 calc(100% - 32px); }
+    .de-line .de-s { max-width:none; flex:1 1 22%; }
+    .de-line .de-p { max-width:none; flex:1 1 34%; }
+    .de-line .de-rm { order:1; flex:0 0 64px; }
+    .de-line .de-r { order:1; flex:1 1 50%; }
+    .de-line .de-amt, .de-line .de-btn { order:2; }
+  }
+  /* ── 單據版面（請款單／追加單）：與品佑帳本同一套樣式 ── */
+  #print-overlay .billdoc { color:#111827; font-size:13px; line-height:1.55; }
+  #print-overlay .billdoc * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  #print-overlay .billdoc .dh { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; padding-bottom:14px; border-bottom:2.5px solid #1E3A8A; margin-bottom:20px; }
+  #print-overlay .billdoc .dh-co { font-size:21px; font-weight:800; color:#1E3A8A; letter-spacing:.5px; }
+  #print-overlay .billdoc .dh-meta { font-size:11.5px; color:#6b7280; margin-top:5px; line-height:1.6; }
+  #print-overlay .billdoc .dh-title { font-size:27px; font-weight:800; letter-spacing:5px; color:#1E3A8A; text-align:right; white-space:nowrap; }
+  #print-overlay .billdoc .dh-info { font-size:12px; color:#374151; margin-top:8px; margin-left:auto; border-collapse:collapse; width:auto; }
+  #print-overlay .billdoc .dh-info td { padding:2px 0 2px 14px; text-align:right; border:none; }
+  #print-overlay .billdoc .dh-info td:first-child { color:#9ca3af; }
+  #print-overlay .billdoc .party { display:flex; gap:44px; flex-wrap:wrap; padding:2px 0 14px; border-bottom:1px solid #e5e7eb; margin-bottom:16px; font-size:14px; }
+  #print-overlay .billdoc .party .lbl { color:#9ca3af; margin-right:10px; font-size:12px; }
+  #print-overlay .billdoc table.items { width:100%; border-collapse:collapse; font-size:13px; }
+  #print-overlay .billdoc table.items th { border:none; border-bottom:2px solid #1E3A8A; color:#1E3A8A; font-weight:700; padding:8px; text-align:left; font-size:12px; letter-spacing:.3px; background:none; }
+  #print-overlay .billdoc table.items td { border:none; border-bottom:1px solid #eceff3; padding:9px 8px; vertical-align:top; }
+  #print-overlay .billdoc table.items .num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #print-overlay .billdoc table.items .c-no { width:32px; text-align:center; color:#9ca3af; }
+  #print-overlay .billdoc table.items .c-unit { width:54px; color:#6b7280; }
+  #print-overlay .billdoc .sumwrap { display:flex; justify-content:flex-end; margin-top:6px; }
+  #print-overlay .billdoc table.sum { border-collapse:collapse; width:auto; min-width:320px; font-size:13px; }
+  #print-overlay .billdoc table.sum td { border:none; padding:7px 12px; }
+  #print-overlay .billdoc table.sum td:first-child { color:#6b7280; text-align:right; }
+  #print-overlay .billdoc table.sum td:last-child { text-align:right; font-variant-numeric:tabular-nums; min-width:130px; font-weight:600; }
+  #print-overlay .billdoc table.sum tr.grand td { background:#1E3A8A; color:#fff; font-weight:800; font-size:15px; padding:11px 12px; }
+  #print-overlay .billdoc table.sum tr.grand td:first-child { color:#dbeafe; }
+  #print-overlay .billdoc .bankblk { margin-top:20px; background:#f8fafc; border:1px solid #e5e7eb; border-radius:8px; padding:11px 15px; font-size:12.5px; display:inline-block; min-width:290px; line-height:1.7; }
+  #print-overlay .billdoc .bankblk .h { color:#1E3A8A; font-weight:700; margin-bottom:3px; letter-spacing:.5px; }
+  #print-overlay .billdoc .bankblk .lbl { color:#9ca3af; display:inline-block; width:44px; }
+  #print-overlay .billdoc .dnote { margin-top:16px; font-size:12.5px; color:#374151; line-height:1.7; }
+  #print-overlay .billdoc .dnote b { color:#111827; }
+  #print-overlay .billdoc .sec { font-size:13px; font-weight:700; margin:18px 0 6px; color:#1E3A8A; }
+  @media (max-width:640px){
+    #print-overlay .billdoc .dh { flex-direction:column; gap:8px; }
+    #print-overlay .billdoc .dh-title { text-align:left; font-size:23px; }
+    #print-overlay .billdoc .dh-info { margin-left:0; }
+    #print-overlay .billdoc .dh-info td { padding:2px 16px 2px 0; text-align:left; }
+    #print-overlay .billdoc .party { gap:6px 40px; }
+    #print-overlay .billdoc table.sum { width:100%; min-width:0; }
+    #print-overlay .billdoc .bankblk { width:100%; min-width:0; box-sizing:border-box; }
+  }
   @media print {
     html, body { background: #fff !important; } /* 列印背景一律白，最後一頁不要露出灰底 */
     body > .top, body > .layout { display: none !important; }
@@ -467,7 +532,8 @@
     #sig-section { display: none !important; }
     /* 頁邊距設 0：瀏覽器的頁首（日期/網頁標題）與頁尾（網址/頁碼）印在邊距區，
        沒有邊距就不會出現；文件邊距改由下方 padding 自己畫 */
-    #print-overlay .bluedoc, #print-overlay .paydoc { padding: 14mm 14mm 12mm; }
+    #print-overlay .bluedoc, #print-overlay .paydoc, #print-overlay .billwrap { padding: 14mm 14mm 12mm; }
+    #print-overlay .billwrap .bluedoc { padding: 0; }
     /* 寬表報表（如薪資總表）改橫向列印，避免右側欄位被截掉 */
     #print-overlay.landscape .pdoc { max-width: none; page: landscapePage; }
   }
@@ -522,8 +588,8 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29v-bigbox';
-let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', fundA:'', fundB:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
+const APP_VERSION = 'v2026.12.29w-doclines';
+let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], quotes:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', fundA:'', fundB:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
 let dirtyOther=false; // 未上傳的變更中是否含「標記以外」的修改（決定衝突時能否自動合併）
@@ -551,14 +617,6 @@ const localISODate = (value=new Date()) => {
 const DEFAULT_MY_COMPANIES=[{id:'c-py',name:'品佑工程有限公司',taxId:'',addr:'',tel:'',bankName:'',bankBranch:'',bankAcctName:'',bankAcctNo:''}];
 const myCompanyList = () => (state.myCompanies&&state.myCompanies.length)?state.myCompanies:DEFAULT_MY_COMPANIES;
 const issuerOf = b => myCompanyList().find(c=>c.id===(b&&b.issuerId)) || myCompanyList()[0] || {};
-function billBankInfoHtml(c){
-  const bank=[c.bankName,c.bankBranch].filter(Boolean).join(' ');
-  if(!(bank||c.bankAcctName||c.bankAcctNo)) return '';
-  return `<div class="sec">匯款資訊</div><table><tbody>
-    ${bank?`<tr><th style="width:90px">銀行</th><td>${esc(bank)}</td></tr>`:''}
-    ${c.bankAcctName?`<tr><th>戶名</th><td>${esc(c.bankAcctName)}</td></tr>`:''}
-    ${c.bankAcctNo?`<tr><th>帳號</th><td>${esc(c.bankAcctNo)}</td></tr>`:''}</tbody></table>`;
-}
 // 間數（複數房間）：沒填或 <=0 一律當 1，舊資料不受影響
 const billingRooms = b => { const r=Number(b&&b.rooms); return (!isNaN(r)&&r>0)?r:1; };
 const rawBillingAmount = b => {
@@ -596,35 +654,12 @@ function migrateBillingMerges(){
     }
   });
 }
-const billingLineMeta = b => {
+const billingLineMeta = (b,noTax) => {
+  if(hasLines(b)) return docLinesMeta(b,noTax);
   if(!b||b.qty===undefined||b.unitPrice===undefined) return '';
   const rm=billingRooms(b);
   return `${Number(b.qty)||0} ${esc(b.unit||'式')}${rm>1?` × ${rm} 間`:''} × ${money(Number(b.unitPrice)||0)}${b.priceExpr?`（${esc(b.priceExpr)}）`:''}`; // 「69 間 × $1,100」順著唸
 };
-function readBillingLine(prefix){
-  const unit=(document.getElementById(prefix+'-unit')||{}).value||'式';
-  const qty=parseFloat((document.getElementById(prefix+'-qty')||{}).value);
-  const rawP=(document.getElementById(prefix+'-unit-price')||{}).value;
-  const unitPrice=evalPriceExpr(rawP);
-  const priceExpr=/[+\-*/()×÷]/.test(String(rawP||'').replace(/^\s*-?[\d.]+/,''))?String(rawP).trim():'';
-  const rmEl=document.getElementById(prefix+'-rooms');
-  const rmRaw=rmEl?parseFloat(rmEl.value):NaN;
-  const rooms=(!isNaN(rmRaw)&&rmRaw>0)?rmRaw:1;
-  return {unit:unit.trim()||'式', qty, unitPrice, priceExpr, rooms, amount:qty*unitPrice*rooms};
-}
-function bindBillingSubtotal(prefix){
-  const qty=document.getElementById(prefix+'-qty'), price=document.getElementById(prefix+'-unit-price'), out=document.getElementById(prefix+'-subtotal');
-  if(!qty||!price||!out) return;
-  const rooms=document.getElementById(prefix+'-rooms');
-  const calc=()=>{
-    const q=parseFloat(qty.value), p=evalPriceExpr(price.value);
-    const rRaw=rooms?parseFloat(rooms.value):NaN, r=(!isNaN(rRaw)&&rRaw>0)?rRaw:1;
-    out.textContent=(!isNaN(q)&&!isNaN(p))?money(q*p*r):money(0);
-    const hint=document.getElementById(prefix+'-price-hint');
-    if(hint) hint.textContent=(!isNaN(p)&&/[+\-*/()×÷]/.test(String(price.value||'').replace(/^\s*-?[\d.]+/,'')))?('= '+money(p)):'';
-  };
-  qty.oninput=calc; price.oninput=calc; if(rooms) rooms.oninput=calc; calc();
-}
 function bindSiteClientAutofill(siteId, clientId){
   const site=document.getElementById(siteId), client=document.getElementById(clientId);
   if(!site||!client) return;
@@ -1179,7 +1214,7 @@ function migrateDealIncomeNote(){
 }
 function applyData(d){
   if(!d) return;
-  state.employees=d.employees||[]; state.sites=d.sites||[]; state.attendance=d.attendance||[]; state.adjustments=d.adjustments||[]; state.loans=d.loans||[]; state.tools=d.tools||[]; state.locations=d.locations||[]; state.assets=d.assets||[]; state.advances=d.advances||[]; state.accounts=d.accounts||[]; state.ledger=d.ledger||[]; state.deals=d.deals||[]; state.billings=d.billings||[]; state.measurements=d.measurements||[]; state.contracts=d.contracts||{}; state.costs=d.costs||[]; state.textMemory=d.textMemory||{clients:[],companies:[]}; state.parkAccId=d.parkAccId||''; state.oweBonus=d.oweBonus||{}; state.minFund=(d.minFund!==undefined?d.minFund:''); state.shareholderTx=d.shareholderTx||[]; state.myCompanies=d.myCompanies||[]; state.payrollSnapshots=d.payrollSnapshots||[]; state.yearIncomeAdj=d.yearIncomeAdj||[]; state.deletedIds=dropDerivedTombs(d.deletedIds); state.settingsAt={...(d.settingsAt||{})}; state.pyAuto=d.pyAuto||''; state.fundA=d.fundA||''; state.fundB=d.fundB||''; state.pySiteMap=d.pySiteMap||{}; state.pyRevive=d.pyRevive||[]; state.reDel=d.reDel||{}; if(d.resurrected&&Array.isArray(d.resurrected.ids)) state.resurrected={ids:d.resurrected.ids,at:Number(d.resurrected.at)||0}; else if(!state.resurrected) state.resurrected={ids:[],at:0};
+  state.employees=d.employees||[]; state.sites=d.sites||[]; state.attendance=d.attendance||[]; state.adjustments=d.adjustments||[]; state.loans=d.loans||[]; state.tools=d.tools||[]; state.locations=d.locations||[]; state.assets=d.assets||[]; state.advances=d.advances||[]; state.accounts=d.accounts||[]; state.ledger=d.ledger||[]; state.deals=d.deals||[]; state.billings=d.billings||[]; state.quotes=d.quotes||[]; state.measurements=d.measurements||[]; state.contracts=d.contracts||{}; state.costs=d.costs||[]; state.textMemory=d.textMemory||{clients:[],companies:[]}; state.parkAccId=d.parkAccId||''; state.oweBonus=d.oweBonus||{}; state.minFund=(d.minFund!==undefined?d.minFund:''); state.shareholderTx=d.shareholderTx||[]; state.myCompanies=d.myCompanies||[]; state.payrollSnapshots=d.payrollSnapshots||[]; state.yearIncomeAdj=d.yearIncomeAdj||[]; state.deletedIds=dropDerivedTombs(d.deletedIds); state.settingsAt={...(d.settingsAt||{})}; state.pyAuto=d.pyAuto||''; state.fundA=d.fundA||''; state.fundB=d.fundB||''; state.pySiteMap=d.pySiteMap||{}; state.pyRevive=d.pyRevive||[]; state.reDel=d.reDel||{}; if(d.resurrected&&Array.isArray(d.resurrected.ids)) state.resurrected={ids:d.resurrected.ids,at:Number(d.resurrected.at)||0}; else if(!state.resurrected) state.resurrected={ids:[],at:0};
   migrateDealIncomeNote(); // 舊的「分潤進帳」摘要改成「請款進帳」
   state.employees.forEach(e=>{ if(e.active===undefined) e.active=true; });
   state.sites.forEach(s=>{
@@ -1216,10 +1251,10 @@ function packData(){
     const driveUrls=(urls||[]).filter(u=>typeof u==='string'&&u.startsWith('http'));
     if(driveUrls.length) photosSync[id]=driveUrls;
   });
-  return {reDel:state.reDel||{},fundA:state.fundA||'',fundB:state.fundB||'',employees:state.employees,sites:state.sites,attendance:state.attendance,adjustments:state.adjustments,loans:state.loans,tools:state.tools,locations:state.locations,assets:state.assets,advances:state.advances,accounts:state.accounts,ledger:state.ledger,deals:state.deals,billings:state.billings,measurements:state.measurements,contracts:state.contracts,costs:state.costs,textMemory:state.textMemory,parkAccId:state.parkAccId,oweBonus:state.oweBonus,minFund:state.minFund,shareholderTx:state.shareholderTx,myCompanies:state.myCompanies||[],payrollSnapshots:state.payrollSnapshots,yearIncomeAdj:state.yearIncomeAdj||[],resurrected:state.resurrected||{ids:[],at:0},billingPhotos:photosSync,billingPhotosDeleted:billingPhotosDeleted,deletedIds:state.deletedIds||[],settingsAt:state.settingsAt||{},pyAuto:state.pyAuto||'',pySiteMap:state.pySiteMap||{},pyRevive:state.pyRevive||[],savedAt:Date.now()};
+  return {reDel:state.reDel||{},fundA:state.fundA||'',fundB:state.fundB||'',employees:state.employees,sites:state.sites,attendance:state.attendance,adjustments:state.adjustments,loans:state.loans,tools:state.tools,locations:state.locations,assets:state.assets,advances:state.advances,accounts:state.accounts,ledger:state.ledger,deals:state.deals,billings:state.billings,quotes:state.quotes||[],measurements:state.measurements,contracts:state.contracts,costs:state.costs,textMemory:state.textMemory,parkAccId:state.parkAccId,oweBonus:state.oweBonus,minFund:state.minFund,shareholderTx:state.shareholderTx,myCompanies:state.myCompanies||[],payrollSnapshots:state.payrollSnapshots,yearIncomeAdj:state.yearIncomeAdj||[],resurrected:state.resurrected||{ids:[],at:0},billingPhotos:photosSync,billingPhotosDeleted:billingPhotosDeleted,deletedIds:state.deletedIds||[],settingsAt:state.settingsAt||{},pyAuto:state.pyAuto||'',pySiteMap:state.pySiteMap||{},pyRevive:state.pyRevive||[],savedAt:Date.now()};
 }
 // 所有以 id 儲存的資料都逐筆合併；自動分潤仍會在合併後重算，手動分潤則能保留下來。
-const MERGE_COLLECTIONS=['employees','sites','attendance','adjustments','loans','tools','locations','assets','advances','accounts','ledger','deals','billings','measurements','costs','payrollSnapshots','yearIncomeAdj','shareholderTx','myCompanies'];
+const MERGE_COLLECTIONS=['employees','quotes','sites','attendance','adjustments','loans','tools','locations','assets','advances','accounts','ledger','deals','billings','measurements','costs','payrollSnapshots','yearIncomeAdj','shareholderTx','myCompanies'];
 // ── 沒有 id 的設定（至少留公積金／品佑帳戶／每人欠獎金／每案合約）逐項記修改時間 ──
 // 以前是「整份文件誰新就聽誰的」：別台開著舊畫面，只登記一筆出工，就把這些設定蓋回舊值。
 function settingsFlat(d){
@@ -2458,12 +2493,12 @@ function viewSettleHub(){
   return bar+v();
 }
 function viewBillingHub(){
-  const subs=[['req','請款單'],['add','追加單'],['track','請款追蹤']];
+  const subs=[['req','請款單'],['add','追加單'],['quote','報價單'],['track','請款追蹤']];
   const bar=`<div class="card" style="padding:10px 12px;margin-bottom:12px">
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${subs.map(([k,l])=>`<button class="act" data-billsub="${k}" style="height:34px;padding:0 16px;border:1px solid ${billingSub===k?'var(--accent)':'var(--line2)'};border-radius:8px;font-weight:${billingSub===k?'700':'400'};${billingSub===k?'background:var(--accent);color:#fff':''}">${l}</button>`).join('')}
     </div></div>`;
-  return bar+(billingSub==='add'?viewBillingAdd():billingSub==='track'?viewBilling():viewBillingReq());
+  return bar+(billingSub==='add'?viewBillingAdd():billingSub==='track'?viewBilling():billingSub==='quote'?viewQuotes():viewBillingReq());
 }
 function tabsBar(){
   const groups=[
@@ -3651,7 +3686,7 @@ function bind(){
     saveData(); render();
   };
   document.querySelectorAll('[data-mcdel]').forEach(btn=>btn.onclick=()=>{
-    const id=btn.dataset.mcdel, used=(state.billings||[]).some(x=>x&&x.issuerId===id);
+    const id=btn.dataset.mcdel, used=(state.billings||[]).concat(state.quotes||[]).some(x=>x&&x.issuerId===id);
     if(!confirm(used?'有單據是用這間公司開的，刪除後那些單據會改用第一間公司的抬頭。確定刪除？':'刪除這間公司？')) return;
     state.myCompanies=readMyCompanies().filter(c=>c.id!==id); saveData(); render();
   });
@@ -4912,22 +4947,6 @@ function bind(){
   });
 
   // 請款追蹤
-  document.querySelectorAll('[data-billedit]').forEach(b=>b.onclick=()=>{ billEditId=b.dataset.billedit; render(); });
-  document.querySelectorAll('[data-billeditcancel]').forEach(b=>b.onclick=()=>{ billEditId=null; render(); });
-  document.querySelectorAll('[data-billeditok]').forEach(b=>b.onclick=()=>{
-    const bill=state.billings.find(x=>x.id===b.dataset.billeditok); if(!bill) return;
-    const amt=parseFloat(document.getElementById('be-amount').value);
-    if(isNaN(amt)||amt<=0){ alert('金額請填正數'); return; }
-    const beType=document.getElementById('be-type'); if(beType) bill.docType=beType.value;
-    bill.date=document.getElementById('be-date').value;
-    bill.amount=amt;
-    bill.method=document.getElementById('be-method').value.trim();
-    bill.client=document.getElementById('be-client').value.trim();
-    rememberText('clients',bill.client);
-    bill.note=document.getElementById('be-note').value.trim();
-    const so=state.sites.find(x=>x.name===bill.site); if(so) resyncSiteDeal(so);
-    billEditId=null; saveData(); render();
-  });
   const bAdd=document.getElementById('b-add');
   if(bAdd) bAdd.onclick=()=>{
     const docType=(document.getElementById('b-type')||{}).value||'請款單';
@@ -4944,70 +4963,10 @@ function bind(){
     const so=state.sites.find(x=>x.name===site); if(so) resyncSiteDeal(so);
     saveData(); render();
   };
-  // 請款單頁：新增
-  const bnrAdd=document.getElementById('bnr-add');
-  if(bnrAdd) bnrAdd.onclick=()=>{
-    const date=document.getElementById('bnr-date').value;
-    const site=document.getElementById('bnr-site').value.trim();
-    const line=readBillingLine('bnr');
-    const method=document.getElementById('bnr-method').value.trim();
-    const client=document.getElementById('bnr-client').value.trim();
-    const note=document.getElementById('bnr-note').value.trim();
-    const settled=document.getElementById('bnr-settled').value==='1';
-    if(!date||!site||isNaN(line.amount)||line.amount<=0){ alert('請填日期、案場、數量與單價'); return; }
-    rememberText('clients',client);
-    state.billings.push({id:uid(),docType:'請款單',date,site,unit:line.unit,qty:line.qty,rooms:line.rooms,unitPrice:line.unitPrice,priceExpr:line.priceExpr,amount:line.amount,method,client,note,remark:(document.getElementById('bnr-remark')||{}).value?.trim()||'',settled,issuerId:(document.getElementById('bnr-issuer')||{}).value||''});
-    billingReqDraft=null;
-    const so=state.sites.find(x=>x.name===site); if(so) resyncSiteDeal(so);
-    saveData(); render();
-  };
-  document.querySelectorAll('[data-copy-req]').forEach(b=>b.onclick=()=>{
-    const bill=state.billings.find(x=>x.id===b.dataset.copyReq); if(!bill) return;
-    billingReqDraft={date:bill.date||localISODate(),method:bill.method||'',client:bill.client||'',note:bill.note||'',settled:!!bill.settled};
-    formOpen.bnr=true;
-    render();
-  });
-  // 追加單頁：新增
-  const bnaAdd=document.getElementById('bna-add');
-  if(bnaAdd) bnaAdd.onclick=()=>{
-    const date=document.getElementById('bna-date').value;
-    const site=document.getElementById('bna-site').value.trim();
-    const line=readBillingLine('bna');
-    const client=document.getElementById('bna-client').value.trim();
-    const note=document.getElementById('bna-note').value.trim();
-    const remark=document.getElementById('bna-remark').value.trim();
-    const settled=document.getElementById('bna-settled').value==='1';
-    if(!date||!site||isNaN(line.amount)||line.amount<=0){ alert('請填日期、案場、數量與單價'); return; }
-    rememberText('clients',client);
-    state.billings.push({id:uid(),docType:'追加單',date,site,unit:line.unit,qty:line.qty,rooms:line.rooms,unitPrice:line.unitPrice,priceExpr:line.priceExpr,amount:line.amount,client,note,remark,settled,issuerId:(document.getElementById('bna-issuer')||{}).value||''});
-    billingAddDraft=null;
-    const so=state.sites.find(x=>x.name===site); if(so) resyncSiteDeal(so);
-    saveData(); render();
-  };
-  document.querySelectorAll('[data-copy-add]').forEach(b=>b.onclick=()=>{
-    const bill=state.billings.find(x=>x.id===b.dataset.copyAdd); if(!bill) return;
-    billingAddDraft={
-      date:bill.date||localISODate(),
-      site:bill.site||'',
-      unit:bill.unit||'式',
-      qty:(bill.qty!==undefined&&bill.qty!==null)?bill.qty:1,
-      unitPrice:(bill.unitPrice!==undefined&&bill.unitPrice!==null)?bill.unitPrice:billingAmount(bill),
-      client:bill.client||'',
-      note:bill.note||'',
-      remark:bill.remark||'',
-      settled:false // 複製出來的是新的一筆，預設未收款
-    };
-    formOpen.bna=true;
-    render();
-    // 捲到新增表單
-    setTimeout(()=>{ const el=document.getElementById('bna-date'); if(el) el.scrollIntoView({behavior:'smooth',block:'center'}); },50);
-  });
   // 追加單頁：改（inline 展開）
   document.querySelectorAll('[data-settlesub]').forEach(b=>b.onclick=()=>{ settleSub=b.dataset.settlesub; window.scrollTo(0,0); render(); });
   document.querySelectorAll('[data-billsub]').forEach(b=>b.onclick=()=>{ billingSub=b.dataset.billsub; window.scrollTo(0,0); render(); });
-  document.querySelectorAll('[data-billedit-add]').forEach(b=>b.onclick=()=>{ billingAddEditId=b.dataset.billeditAdd; render(); });
   document.querySelectorAll('[data-billmore]').forEach(b=>b.onclick=()=>{ billMoreOpen[b.dataset.billmore]=!billMoreOpen[b.dataset.billmore]; render(); });
-  document.querySelectorAll('[data-bae-cancel]').forEach(b=>b.onclick=()=>{ billingAddEditId=null; render(); });
   // 追加單視角切換：對內（全部內帳）／對外（業主看的）
   const bvIn=document.getElementById('bv-in'); if(bvIn) bvIn.onclick=()=>{ billViewMode='in'; render(); };
   const bvOut=document.getElementById('bv-out'); if(bvOut) bvOut.onclick=()=>{ billViewMode='out'; billMergeSrc=null; render(); };
@@ -5066,22 +5025,6 @@ function bind(){
     if(isNaN(amt)||amt<0){ alert('金額不對，已取消。'); return; }
     if(amt===Math.round(raw+ms)) delete bill.printAmount; else bill.printAmount=amt;
     saveData(); render();
-  });
-  document.querySelectorAll('[data-bae-ok]').forEach(b=>b.onclick=()=>{
-    const bill=state.billings.find(x=>x.id===b.dataset.baeOk); if(!bill) return;
-    const date=document.getElementById('bae-date').value;
-    const site=document.getElementById('bae-site').value.trim();
-    const line=readBillingLine('bae');
-    const client=document.getElementById('bae-client').value.trim();
-    const note=document.getElementById('bae-note').value.trim();
-    const remark=document.getElementById('bae-remark').value.trim();
-    const settled=document.getElementById('bae-settled').value==='1';
-    if(!date||!site||isNaN(line.amount)||line.amount<=0){ alert('請填日期、案場、數量與單價'); return; }
-    rememberText('clients',client);
-    bill.date=date; bill.site=site; bill.unit=line.unit; bill.qty=line.qty; bill.rooms=line.rooms; bill.unitPrice=line.unitPrice; bill.priceExpr=line.priceExpr; bill.amount=line.amount; bill.client=client; bill.note=note; bill.remark=remark; bill.settled=settled;
-    const _iss=document.getElementById('bae-issuer'); if(_iss) bill.issuerId=_iss.value;
-    const so=state.sites.find(x=>x.name===site); if(so) resyncSiteDeal(so);
-    billingAddEditId=null; saveData(); render();
   });
   // 計量明細：新增 / 刪
   const measAdd=document.getElementById('meas-add');
@@ -5384,7 +5327,7 @@ function bind(){
       const amount=Math.round(rows.reduce((s,m)=>s+(Number(m.qty)||0)*(Number(m.unitPrice)||0),0));
       const bid=uid();
       const dates=rows.map(m=>m.date||'').filter(Boolean).sort();
-      state.billings.push({id:bid,docType:'請款單',date:today,site,amount,method:'',client:'',note:`依計量明細 ${rows.length} 筆${dates.length?`（${dates[0]}～${dates[dates.length-1]}）`:''}`,settled:false,fromMeas:rows.map(m=>m.id)});
+      state.billings.push({id:bid,docType:'請款單',date:today,site,no:nextDocNo('請款單',today),amount,method:'',client:'',note:`依計量明細 ${rows.length} 筆${dates.length?`（${dates[0]}～${dates[dates.length-1]}）`:''}`,settled:false,fromMeas:rows.map(m=>m.id)});
       rows.forEach(m=>{ m.billedTo=bid; });
       made.push(`${site}　${money(amount)}（${rows.length} 筆計量）`);
     });
@@ -5397,10 +5340,7 @@ function bind(){
   const mhb=document.getElementById('meas-hide-billed'); if(mhb) mhb.onchange=()=>{ measHideBilled=mhb.checked; try{localStorage.setItem('pm_meas_hidebilled',measHideBilled?'1':'0');}catch(e){} render(); };
   const mtm=document.getElementById('meas-tax-mode'); if(mtm) mtm.onchange=()=>{ measTaxMode=mtm.value; try{localStorage.setItem('pm_meas_taxmode',measTaxMode);}catch(e){} };
   const msr=document.getElementById('meas-sort'); if(msr) msr.onchange=()=>{ measSortMode=msr.value; try{localStorage.setItem('pm_meas_sort',measSortMode);}catch(e){} render(); };
-  bindBillingSubtotal('bnr'); bindBillingSubtotal('bna'); bindBillingSubtotal('bae'); bindMeasSubtotal();
-  bindSiteClientAutofill('bnr-site','bnr-client');
-  bindSiteClientAutofill('bna-site','bna-client');
-  bindSiteClientAutofill('bae-site','bae-client');
+  bindMeasSubtotal(); bindDocs();
   bindSiteClientAutofill('b-site','b-client');
   document.querySelectorAll('[data-billprint]').forEach(b=>b.onclick=()=>printBillingDoc(b.dataset.billprint));
   document.querySelectorAll('[data-billprint-int]').forEach(b=>b.onclick=()=>printBillingDoc(b.dataset.billprintInt,true));
@@ -6360,6 +6300,288 @@ function openFullscreenSign(onSaved, title){
   };
 }
 
+// ================= 多品項單據：請款單／追加單／報價單共用 =================
+// 一張單多個品項：b.lines=[{item,unit,qty,rooms,price,priceExpr,remark}]
+// b.taxMode：'none' 未稅｜'exclusive' 含稅・單價未稅另外加｜'inclusive' 含稅・單價已含稅｜'' 舊單（不標示）
+// 記帳金額一律用「未稅」：存檔時同時寫 qty=1、unitPrice=未稅合計，合約進度、分潤、舊版程式算出來都一樣
+let docEd=null;
+const DOC_PREFIX={'請款單':'I','追加單':'A','報價單':'Q'};
+const docPrice=v=>'$'+docNum(v).toLocaleString('en-US',{maximumFractionDigits:2}); // 單價有小數要看得到（$12.5 不會變 $13）
+const docNum=v=>{ const n=Number(v); return isFinite(n)?n:0; };
+const hasLines=b=>!!(b&&Array.isArray(b.lines)&&b.lines.length);
+const lineRm=l=>{ const r=docNum(l&&l.rooms); return r>0?r:1; };
+const lineAmt=l=>docNum(l&&l.qty)*docNum(l&&l.price)*lineRm(l);
+const isTaxed=b=>!!b&&(b.taxMode==='exclusive'||b.taxMode==='inclusive');
+const taxRate=b=>docNum(b&&b.taxPct)/100;
+function docCalc(d){
+  const sub=(d.lines||[]).reduce((s,l)=>s+lineAmt(l),0), r=taxRate(d);
+  if(d.taxMode==='inclusive'){ const total=Math.round(sub), net=Math.round(total/(1+r)); return {net,tax:total-net,total}; }
+  const net=Math.round(sub), tax=d.taxMode==='exclusive'?Math.round(net*r):0;
+  return {net,tax,total:net+tax};
+}
+// 單據的 稅前／稅額／稅後。net 給的是記帳金額（可能被對外金額、分攤改過）；沒改過就用品項算的，避免四捨五入差 1 元
+function billTotals(b,net){
+  if(net===undefined) net=b.docType==='報價單'?docCalc(b).net:billingAmount(b);
+  if(!isTaxed(b)) return {net,tax:0,total:net};
+  if(hasLines(b)){ const c=docCalc(b); if(c.net===net) return c; }
+  const tax=Math.round(net*taxRate(b)); return {net,tax,total:net+tax};
+}
+const billGross=b=>billTotals(b).total;
+const billTaxNote=b=>{
+  if(!b||!b.taxMode) return '';
+  if(b.taxMode==='none') return '未稅';
+  const t=billTotals(b); return `未稅 ${money(t.net)}＋稅 ${money(t.tax)}＝含稅 ${money(t.total)}`;
+};
+const lineMeta=l=>`${docNum(l.qty)} ${esc(l.unit||'式')}${lineRm(l)>1?` × ${lineRm(l)} 間`:''} × ${docPrice(l.price)}${l.priceExpr?`（${esc(l.priceExpr)}）`:''}`;
+const docLinesMeta=(b,noTax)=>[b.lines.length>1?`${b.lines.length} 個品項`:lineMeta(b.lines[0]),noTax?'':billTaxNote(b)].filter(Boolean).join('｜');
+const autoDocNote=ls=>{ const n=ls.map(l=>String(l.item||'').trim()).filter(Boolean); return n.length?n[0]+(ls.length>1?` 等 ${ls.length} 項`:''):''; };
+function nextDocNo(kind,date){
+  const p=(DOC_PREFIX[kind]||'I')+String(date||localISODate()).replace(/-/g,'');
+  let mx=0; (state.billings||[]).concat(state.quotes||[]).forEach(b=>{ const no=String(b&&b.no||''); if(no.indexOf(p+'-')===0) mx=Math.max(mx,parseInt(no.slice(p.length+1),10)||0); });
+  return p+'-'+String(mx+1).padStart(2,'0');
+}
+// 上次開單選的稅別與公司，下一張自動帶
+function docPref(set){
+  try{ if(set) localStorage.setItem(DOC_PREF_KEY,JSON.stringify(set)); return JSON.parse(localStorage.getItem(DOC_PREF_KEY)||'{}')||{}; }catch(e){ return set||{}; }
+}
+const blankLine=()=>({item:'',unit:'式',qty:1,rooms:1,price:0,priceExpr:'',remark:''});
+const docPageOpen=kind=>!!(docEd&&docEd.kind===kind);
+function docNew(kind,seed){
+  const pf=docPref(), date=localISODate();
+  return Object.assign({kind,id:null,date,no:nextDocNo(kind,date),noAuto:true,site:'',client:'',issuerId:myCompanyList().some(c=>c.id===pf.issuerId)?pf.issuerId:(myCompanyList()[0]||{}).id||'',method:'',
+    taxMode:pf.taxMode||'none',taxPct:pf.taxPct!=null?pf.taxPct:5,lines:[blankLine()],note:'',remark:'',settled:false,validDays:30,dirty:false},seed||{});
+}
+// 把已存的單據（含舊的單品項單）攤成可編輯的樣子
+function docFrom(b,kind){
+  const q=b.docType==='報價單', legacy=!hasLines(b);
+  const okQ=docNum(b.qty)>0&&b.unitPrice!==undefined&&!isNaN(Number(b.unitPrice));
+  const lines=legacy?[{item:b.note||'',unit:b.unit||'式',qty:okQ?docNum(b.qty):1,rooms:docNum(b.rooms)>0?docNum(b.rooms):1,price:okQ?docNum(b.unitPrice):docNum(b.amount),priceExpr:okQ?(b.priceExpr||''):'',remark:''}]
+    :b.lines.map(l=>Object.assign(blankLine(),l));
+  return {kind:kind||b.docType||'請款單',id:b.id,date:b.date||localISODate(),no:b.no||'',noAuto:false,site:b.site||'',client:b.client||'',issuerId:b.issuerId||(myCompanyList()[0]||{}).id||'',method:b.method||'',
+    taxMode:b.taxMode||'',taxPct:b.taxPct!=null?b.taxPct:5,lines,note:legacy||b.noteAuto?'':(b.note||''),remark:b.remark||'',settled:!!b.settled,validDays:b.validDays!=null?b.validDays:(q?0:30),dirty:false};
+}
+function docCopy(b,kind){
+  const d=docFrom(b,kind), pf=docPref();
+  d.id=null; d.settled=false; d.date=localISODate(); d.no=nextDocNo(d.kind,d.date); d.noAuto=true; d.dirty=true;
+  if(!d.taxMode) d.taxMode=pf.taxMode||'none';
+  return d;
+}
+function docOpen(d){
+  if(docEd&&docEd.dirty&&!confirm(`有一張「${docEd.kind}」打到一半還沒儲存，要放掉它嗎？`)) return;
+  docEd=d; docGo(d.kind); render();
+  setTimeout(()=>{ const el=document.getElementById('doc-editor'); if(el) el.scrollIntoView({block:'start'}); },30);
+}
+const docIssuerName=c=>c.name||'（還沒填公司名稱）';
+function docTotHtml(d){
+  const c=docCalc(d);
+  if(isTaxed(d)) return `稅前（未稅） ${money(c.net)}<br>營業稅 ${docNum(d.taxPct)}% ${money(c.tax)}<br><b>稅後（含稅） ${money(c.total)}</b>`;
+  return `<b>合計${d.taxMode==='none'?'（未稅）':''} ${money(c.net)}</b>`;
+}
+function docEditorHtml(){
+  const d=docEd, q=d.kind==='報價單', src=d.id&&!q?state.billings.find(x=>x.id===d.id):null;
+  const opt=(v,t)=>`<option value="${v}" ${d.taxMode===v?'selected':''}>${t}</option>`;
+  const co=myCompanyList().find(c=>c.id===d.issuerId)||myCompanyList()[0]||{};
+  const siteKnown=!d.site||siteSelectOptions(d.site).indexOf('selected')>=0;
+  const warn=[];
+  if(src&&src.printAmount!=null&&src.printAmount!=='') warn.push(`這張有設「對外金額」${money(src.printAmount)}，列印和記帳會以它為準。`);
+  if(src&&billingSigs[src.id]) warn.push('這張已經簽過名，改內容後簽名還會留著。');
+  if(d.quoteSite) warn.push(`報價單上的案場是「${d.quoteSite}」，系統裡沒有同名的案場，請在下面選一個。`);
+  if(!co.name||(!co.taxId&&!co.bankAcctNo)) warn.push('抬頭或匯款資訊還沒填，匯出時會是空的，可以按「設定抬頭」去填。');
+  const lines=d.lines.map((l,i)=>`<div class="de-line">
+      <div class="de-no">${i+1}</div>
+      <div class="de-item"><label>品項</label><input id="bdl-item${i}" data-dl="${i}:item" value="${esc(l.item)}" placeholder="例：65骨架單面單層12mm石膏隔間"></div>
+      <div class="de-s"><label>單位</label><input id="bdl-unit${i}" data-dl="${i}:unit" value="${esc(l.unit)}"></div>
+      <div class="de-s"><label>數量</label><input id="bdl-qty${i}" type="number" inputmode="decimal" step="any" data-dl="${i}:qty" value="${esc(String(l.qty))}"></div>
+      <div class="de-s de-rm"><label>間數</label><input id="bdl-rooms${i}" type="number" inputmode="numeric" min="1" data-dl="${i}:rooms" value="${lineRm(l)}" title="複數房間：數量 × 間數 × 單價"></div>
+      <div class="de-p"><label>單價</label><input id="bdl-price${i}" data-dl="${i}:price" value="${esc(l.raw!==undefined?l.raw:(l.priceExpr||(l.price||'')))}" placeholder="270 或 140+140" autocomplete="off"></div>
+      <div class="de-r"><label>備註</label><input id="bdl-remark${i}" data-dl="${i}:remark" value="${esc(l.remark)}" placeholder="選填"></div>
+      <div class="de-amt" id="bdl-amt${i}">${money(lineAmt(l))}</div>
+      <div class="de-btn"><button class="act" data-dlcopy="${i}">複製</button><button class="act danger" data-dldel="${i}">刪</button></div>
+    </div>`).join('');
+  return `<div class="card" id="doc-editor" style="border:1.5px solid var(--accent)">
+    <div style="font-size:15px;font-weight:700;margin-bottom:10px">${d.id?'修改':'開新'}${d.kind}</div>
+    ${warn.length?`<p class="sub" style="margin:0 0 10px;color:#b45309">${warn.map(esc).join('<br>')}</p>`:''}
+    <div class="row">
+      <div class="field"><label>日期</label><input type="date" id="bde-date" data-de="date" value="${esc(d.date)}"></div>
+      <div class="field"><label>單號</label><input id="bde-no" data-de="no" value="${esc(d.no)}" placeholder="可留空" style="width:140px"></div>
+      ${src?`<div class="field"><label>類型</label><select id="bde-kind"><option ${d.kind==='請款單'?'selected':''}>請款單</option><option ${d.kind==='追加單'?'selected':''}>追加單</option></select></div>`:''}
+      ${q?`<div class="field" style="flex:1;min-width:150px"><label>案場（可直接打字）</label><input id="bde-site" data-de="site" list="bde-sites" value="${esc(d.site)}" placeholder="還沒建案場也可以打"><datalist id="bde-sites">${state.sites.filter(s=>s.active!==false).map(s=>`<option value="${esc(s.name)}"></option>`).join('')}</datalist></div>`
+        :`<div class="field" style="flex:1;min-width:150px"><label>案場</label><select id="bde-site" data-de="site">${siteKnown?'':`<option value="${esc(d.site)}" selected>${esc(siteDisplayLabel(d.site))}</option>`}${siteSelectOptions(d.site)}</select></div>`}
+      <div class="field" style="flex:1;min-width:140px"><label>客戶／業主</label><input id="bde-client" data-de="client" list="bde-clients" value="${esc(d.client)}" placeholder="開給誰">${dataListHtml('bde-clients',knownClients())}</div>
+      <div class="field" style="min-width:150px"><label>開單公司（抬頭）</label><select id="bde-issuer" data-de="issuerId">${myCompanyList().map(c=>`<option value="${esc(c.id)}" ${c.id===co.id?'selected':''}>${esc(docIssuerName(c))}</option>`).join('')}</select></div>
+      <button class="act" id="bde-goco" style="height:38px">設定抬頭</button>
+    </div>
+    ${lines}
+    <button class="act" id="bde-addline" style="margin-top:8px;border:1px dashed var(--accent);border-radius:8px;padding:0 16px;height:38px;color:var(--accent);font-weight:600">＋ 新增品項</button>
+    <div class="row" style="margin-top:12px">
+      <div class="field" style="min-width:210px"><label>稅</label><select id="bde-tax">${d.taxMode===''?opt('','不標示（舊單）'):''}${opt('none','未稅（單子上標「未稅」）')}${opt('exclusive','含稅：單價未稅，另外加稅')}${opt('inclusive','含稅：單價已經含稅')}</select></div>
+      ${isTaxed(d)?`<div class="field"><label>稅率 %</label><input type="number" id="bde-pct" data-de="taxPct" value="${esc(String(d.taxPct))}" step="0.5" min="0" style="width:80px"></div>`:''}
+      ${d.kind==='請款單'?`<div class="field"><label>付款方式</label><input id="bde-method" data-de="method" value="${esc(d.method)}" placeholder="匯款" style="width:100px"></div>`:''}
+      ${q?`<div class="field"><label>報價有效天數</label><input type="number" id="bde-valid" data-de="validDays" value="${esc(String(d.validDays))}" min="0" style="width:100px"></div>`
+        :`<div class="field"><label>收款狀態</label><select id="bde-settled"><option value="">未收款</option><option value="1" ${d.settled?'selected':''}>已收款</option></select></div>`}
+      <div class="field" style="flex:1;min-width:180px"><label>工程說明（選填）</label><input id="bde-note" data-de="note" value="${esc(d.note)}" placeholder="例：第一期工程款"></div>
+      <div class="field" style="flex:1;min-width:200px"><label>備註／付款條件（印在最下面）</label><textarea id="bde-remark" data-de="remark" rows="2">${esc(d.remark)}</textarea></div>
+    </div>
+    <div class="de-tot" id="bde-tot">${docTotHtml(d)}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn" id="bde-save">儲存</button>
+      <button class="btn" id="bde-saveprint" style="background:#16a34a">儲存並匯出 PDF</button>
+      <button class="act muted" id="bde-cancel" style="height:40px">取消</button>
+    </div>
+  </div>`;
+}
+function docEntryHtml(kind){
+  if(docPageOpen(kind)) return docEditorHtml();
+  return `<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" data-docnew="${kind}">＋ 開新${kind}</button>
+    <span class="sub" style="margin:0;flex:1;min-width:180px">一張可以放很多品項，抬頭和匯款資訊會自動帶入。</span></div>`;
+}
+function docSave(){
+  const d=docEd; if(!d) return null;
+  const q=d.kind==='報價單';
+  const lines=d.lines.filter(l=>String(l.item||'').trim()||lineAmt(l)!==0);
+  const bad=lines.findIndex(l=>l.raw!==undefined&&String(l.raw).trim()!==''&&isNaN(evalPriceExpr(l.raw)));
+  if(bad>=0){ alert(`「${lines[bad].item||'第 '+(bad+1)+' 項'}」的單價「${lines[bad].raw}」看不懂，請填數字或算式（例如 140+140）。`); return null; }
+  const c=docCalc({...d,lines});
+  if(!d.date||(!q&&!d.site)){ alert('請填日期和案場'); return null; }
+  if(!lines.length||c.net<=0){ alert('請至少填一個有金額的品項（合計要大於 0）'); return null; }
+  if(d.noAuto) d.no=nextDocNo(d.kind,d.date);
+  const no=String(d.no||'').trim();
+  if(no&&(state.billings||[]).concat(state.quotes||[]).some(x=>x.id!==d.id&&x.no===no)&&!confirm(`單號「${no}」已經有別張在用了，還是要用這個嗎？`)) return null;
+  const clean=lines.map(l=>({item:String(l.item||'').trim(),unit:String(l.unit||'').trim()||'式',qty:docNum(l.qty),rooms:lineRm(l),price:docNum(l.price),priceExpr:l.priceExpr||'',remark:String(l.remark||'').trim()}));
+  const note=String(d.note||'').trim();
+  const rec={docType:d.kind,no,date:d.date,site:String(d.site||'').trim(),client:String(d.client||'').trim(),issuerId:d.issuerId||'',taxMode:d.taxMode||'',taxPct:docNum(d.taxPct),lines:clean,note:note||autoDocNote(clean),noteAuto:!note,remark:String(d.remark||'').trim()};
+  rememberText('clients',rec.client);
+  docPref({taxMode:d.taxMode||docPref().taxMode||'none',taxPct:rec.taxPct,issuerId:rec.issuerId});
+  let id=d.id;
+  if(q){
+    rec.validDays=docNum(d.validDays);
+    state.quotes=state.quotes||[];
+    const old=id&&state.quotes.find(x=>x.id===id);
+    if(old) Object.assign(old,rec); else { id=uid(); state.quotes.push({id,...rec}); }
+  } else {
+    Object.assign(rec,{method:String(d.method||'').trim(),settled:!!d.settled,unit:'式',qty:1,rooms:1,unitPrice:c.net,priceExpr:'',amount:c.net});
+    const old=id&&state.billings.find(x=>x.id===id), was=old?old.site:'';
+    if(old) Object.assign(old,rec);
+    else { id=uid(); state.billings.push({id,...rec,...(d.fromQuote?{fromQuote:d.fromQuote}:{})});
+      const qt=d.fromQuote&&(state.quotes||[]).find(x=>x.id===d.fromQuote); if(qt) qt.billedTo=[...(qt.billedTo||[]),id]; }
+    if(typeof resyncSiteDeal==='function') [...new Set([was,rec.site].filter(Boolean).map(parentSiteName))].forEach(n=>{ const so=state.sites.find(x=>x.name===n); if(so) resyncSiteDeal(so); });
+  }
+  docEd=null; docGo(rec.docType); saveData(); render();
+  return id;
+}
+// 報價單 → 請款單
+function quoteToBill(id){
+  const qt=(state.quotes||[]).find(x=>x.id===id); if(!qt) return;
+  const made=(qt.billedTo||[]).filter(i=>state.billings.some(b=>b.id===i)).length;
+  if(made&&!confirm(`這張報價單已經轉過 ${made} 張請款單了，還要再開一張嗎？`)) return;
+  const d=docCopy(qt,'請款單'); d.fromQuote=id; d.method='';
+  if(d.site&&siteSelectOptions(d.site).indexOf('selected')<0){ d.quoteSite=d.site; d.site=''; }
+  docOpen(d);
+}
+function viewQuotes(){
+  const list=(state.quotes||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||String(b.no||'').localeCompare(String(a.no||'')));
+  const B='border:1px solid var(--accent);border-radius:8px;padding:0 12px;color:var(--accent);font-weight:600';
+  const rows=list.map((d,i)=>{ const t=billTotals(d), bills=(d.billedTo||[]).map(x=>state.billings.find(b=>b.id===x)).filter(Boolean);
+    return `<div style="${i?'border-top:1px solid var(--line);':''}padding:12px 0">
+      <div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><span style="font-size:18px;font-weight:800;color:var(--accent)">${money(t.total)}</span><span class="sub" style="margin:0">${esc(d.date||'')}　${esc(d.no||'')}</span>
+        ${bills.length?`<span class="tag" style="background:#e3efe9;color:var(--accent)">已轉請款單${bills[0].no?' '+esc(bills[0].no):''}${bills.length>1?` 等 ${bills.length} 張`:''}</span>`:''}</div>
+      <div style="font-weight:600;margin-top:3px">${[d.client,d.site].filter(Boolean).map(esc).join('・')||'（沒填客戶）'}</div>
+      <div class="sub" style="margin:2px 0 0">${esc(d.note||'')}　${docLinesMeta(d)}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px"><button class="act" data-qbill="${d.id}">轉成請款單</button><button class="act" data-qcopy="${d.id}">複製</button><button class="act" data-qedit="${d.id}">改</button><button class="act" data-qprint="${d.id}" style="${B}">匯出 PDF</button><button class="act danger" data-qdel="${d.id}">刪</button></div>
+    </div>`; }).join('');
+  return `${docEntryHtml('報價單')}<div class="card"><div style="font-size:14px;font-weight:600">報價單（${list.length}）</div>
+    <p class="sub" style="margin:4px 0 0">報價不會算進請款和案場金額；成交後按「轉成請款單」，品項會整張帶過去。</p>${rows||'<div class="empty">還沒有報價單。</div>'}</div>`;
+}
+function bindDocs(){
+  const on=(sel,fn)=>document.querySelectorAll(sel).forEach(b=>b.onclick=()=>fn(b));
+  const bill=id=>state.billings.find(x=>x.id===id), qt=id=>(state.quotes||[]).find(x=>x.id===id);
+  on('[data-docnew]',b=>docOpen(docNew(b.dataset.docnew)));
+  on('[data-docedit]',b=>{ const x=bill(b.dataset.docedit); if(x) docOpen(docFrom(x)); });
+  on('[data-doccopy]',b=>{ const x=bill(b.dataset.doccopy); if(x) docOpen(docCopy(x)); });
+  on('[data-qedit]',b=>{ const x=qt(b.dataset.qedit); if(x) docOpen(docFrom(x)); });
+  on('[data-qcopy]',b=>{ const x=qt(b.dataset.qcopy); if(x) docOpen(docCopy(x)); });
+  on('[data-qbill]',b=>quoteToBill(b.dataset.qbill));
+  on('[data-qprint]',b=>printQuote(b.dataset.qprint));
+  on('[data-qdel]',b=>{ const x=qt(b.dataset.qdel); if(!x||!confirm(`刪除報價單 ${x.no||''}？\n已經轉出去的請款單不會受影響。`)) return; state.quotes=state.quotes.filter(y=>y.id!==x.id); if(docEd&&docEd.id===x.id) docEd=null; saveData(); render(); });
+  if(!docEd||!document.getElementById('doc-editor')) return;
+  const d=docEd, $=id=>document.getElementById(id), tot=()=>{ $('bde-tot').innerHTML=docTotHtml(d); };
+  document.querySelectorAll('[data-de]').forEach(el=>{ const k=el.dataset.de; el.oninput=el.onchange=()=>{
+    d[k]=el.value; d.dirty=true;
+    if(k==='no') d.noAuto=false;
+    if(k==='date'&&d.noAuto){ d.no=nextDocNo(d.kind,d.date); $('bde-no').value=d.no; }
+    if(k==='taxPct') tot();
+    if(k==='site'){ delete d.quoteSite; if(!d.client){ const so=state.sites.find(s=>s.name===parentSiteName(d.site)); const c=typeof siteClientOwner==='function'?siteClientOwner(d.site):(so&&(so.clientOwner||so.ownerName)||''); if(c){ d.client=c; $('bde-client').value=c; } } }
+  }; });
+  document.querySelectorAll('[data-dl]').forEach(el=>{ const [i,k]=el.dataset.dl.split(':'), l=d.lines[i]; el.oninput=()=>{
+    d.dirty=true;
+    if(k==='price'){ const v=evalPriceExpr(el.value); l.raw=el.value; l.price=isNaN(v)?0:v; l.priceExpr=!isNaN(v)&&/[+\-*/()×÷]/.test(el.value.trim().replace(/^-?[\d.]+/,''))?el.value.trim():''; }
+    else l[k]=el.value;
+    $('bdl-amt'+i).textContent=money(lineAmt(l)); tot();
+  }; });
+  const line=(sel,fn)=>on(sel,b=>{ fn(b); d.dirty=true; render(); });
+  line('#bde-addline',()=>{ d.lines.push(Object.assign(blankLine(),{unit:(d.lines[d.lines.length-1]||{}).unit||'式'})); setTimeout(()=>{ const e=$('bdl-item'+(d.lines.length-1)); if(e) e.focus(); },0); });
+  line('[data-dlcopy]',b=>{ const i=+b.dataset.dlcopy; d.lines.splice(i+1,0,{...d.lines[i]}); });
+  line('[data-dldel]',b=>{ d.lines.splice(+b.dataset.dldel,1); if(!d.lines.length) d.lines.push(blankLine()); });
+  $('bde-tax').onchange=e=>{ d.taxMode=e.target.value; d.dirty=true; render(); };
+  if($('bde-kind')) $('bde-kind').onchange=e=>{ d.kind=e.target.value; d.dirty=true; docGo(d.kind); render(); };
+  if($('bde-settled')) $('bde-settled').onchange=e=>{ d.settled=e.target.value==='1'; d.dirty=true; };
+  $('bde-goco').onclick=()=>{ docGoCompany(); render(); setTimeout(()=>{ const e=$('mc-name0'); if(!e) return; const dt=e.closest('details'); if(dt) dt.open=true; e.scrollIntoView({block:'center'}); },30); };
+  $('bde-save').onclick=()=>docSave();
+  $('bde-saveprint').onclick=()=>{ const q=d.kind==='報價單', id=docSave(); if(id) q?printQuote(id):printBillingDoc(id); };
+  $('bde-cancel').onclick=()=>{ if(d.dirty&&!confirm('還沒儲存，確定要放掉嗎？')) return; docEd=null; render(); };
+}
+// ── 匯出版面（抬頭／單號／品項表／未稅‧稅額‧總計／匯款資訊／簽章）──
+function docBankHtml(c){
+  const bank=[c.bankName,c.bankBranch].filter(Boolean).join(' ');
+  if(!(bank||c.bankAcctName||c.bankAcctNo)) return '';
+  return `<div class="bankblk"><div class="h">匯款資訊</div>${bank?`<div><span class="lbl">銀行</span>${esc(bank)}</div>`:''}${c.bankAcctName?`<div><span class="lbl">戶名</span>${esc(c.bankAcctName)}</div>`:''}${c.bankAcctNo?`<div><span class="lbl">帳號</span>${esc(c.bankAcctNo)}</div>`:''}</div>`;
+}
+const docTotalRows=(taxMode,pct,t,extra)=>isTaxed({taxMode})
+  ?`<tr><td>未稅小計</td><td>${money(t.net)}</td></tr><tr><td>營業稅${pct!==''?' '+pct+'%':''}</td><td>${money(t.tax)}</td></tr><tr class="grand"><td>總計（含稅）${extra||''}</td><td>${money(t.total)}</td></tr>`
+  :`<tr class="grand"><td>總計${taxMode==='none'?'（未稅）':''}${extra||''}</td><td>${money(t.net)}</td></tr>`;
+// o：{badge,client,collapse,amt,rowsAfter,middle,sign}
+function docSheetHtml(b,o){
+  o=o||{};
+  const type=b.docType||'請款單', co=issuerOf(b), t=billTotals(b,o.amt), inc=b.taxMode==='inclusive', br=s=>esc(s).replace(/\n/g,'<br>');
+  const disp=inc?t.total:t.net, own=hasLines(b), rk=String(b.remark||'').trim();
+  const known=b.qty!==undefined&&b.unitPrice!==undefined;
+  const ls=o.collapse?[{item:b.note||type,unit:'式',qty:1,rooms:1,price:disp,amt:disp,remark:own?'':rk}]
+    :own?b.lines.map(l=>({...l,amt:lineAmt(l)}))
+    :[{item:b.note||type,unit:b.unit||(known?'式':''),qty:known?docNum(b.qty):null,rooms:docNum(b.rooms)||1,price:known?docNum(b.unitPrice):null,priceExpr:b.priceExpr||'',amt:disp,remark:rk}];
+  const rooms=ls.some(l=>lineRm(l)>1), rem=ls.some(l=>String(l.remark||'').trim()), tl=inc?'（含稅）':'';
+  const title=own&&!b.noteAuto&&!o.collapse&&b.note&&!(b.lines.length===1&&b.lines[0].item===b.note)?b.note:'';
+  return `<div class="billdoc">
+    <div class="dh">
+      <div><div class="dh-co">${esc(co.name||'')}</div>
+        <div class="dh-meta">${[co.taxId?'統一編號 '+esc(co.taxId):'',esc(co.addr||''),co.tel?'電話 '+esc(co.tel):''].filter(Boolean).join('<br>')}</div></div>
+      <div><div class="dh-title">${esc(type)}</div>${o.badge||''}
+        <table class="dh-info">${b.no?`<tr><td>單號</td><td>${esc(b.no)}</td></tr>`:''}<tr><td>日期</td><td>${esc(b.date||'')}</td></tr></table></div>
+    </div>
+    <div class="party"><div><span class="lbl">客戶</span><b>${esc(o.client!==undefined?o.client:(b.client||''))}</b></div>${b.site?`<div><span class="lbl">案場</span>${esc(siteDisplayLabel(b.site))}</div>`:''}${title?`<div><span class="lbl">說明</span>${esc(title)}</div>`:''}${type==='請款單'&&b.method?`<div><span class="lbl">付款方式</span>${esc(b.method)}</div>`:''}</div>
+    <table class="items"><thead><tr><th class="c-no">#</th><th>品項</th><th class="c-unit">單位</th><th class="num">數量</th>${rooms?'<th class="num">間數</th>':''}<th class="num">單價${tl}</th><th class="num">小計${tl}</th>${rem?'<th>備註</th>':''}</tr></thead><tbody>
+      ${ls.map((l,i)=>`<tr><td class="c-no">${i+1}</td><td>${esc(l.item||'')}</td><td class="c-unit">${esc(l.unit||'')}</td><td class="num">${l.qty===null?'—':docNum(l.qty).toLocaleString('en-US')}</td>${rooms?`<td class="num">${lineRm(l)>1?lineRm(l)+' 間':'—'}</td>`:''}<td class="num">${l.price===null?'—':docPrice(l.price)}${l.priceExpr?`<div style="font-size:10.5px;color:#9ca3af">${esc(l.priceExpr)}</div>`:''}</td><td class="num">${money(l.amt)}</td>${rem?`<td style="font-size:11.5px;color:#4b5563">${br(l.remark||'')}</td>`:''}</tr>`).join('')}
+    </tbody></table>
+    <div class="sumwrap"><table class="sum">${docTotalRows(b.taxMode||'',docNum(b.taxPct),t)}${o.rowsAfter?o.rowsAfter(t):''}</table></div>
+    ${docBankHtml(co)}
+    ${own&&rk?`<div class="dnote"><b>備註：</b>${br(rk)}</div>`:''}
+    ${type==='報價單'&&docNum(b.validDays)>0?`<div class="dnote">本報價自開單日起有效 ${docNum(b.validDays)} 天。</div>`:''}
+    ${o.middle||''}
+    ${o.sign||`<div class="sign"><div class="sigcell"><div class="sigbox">${o.sig||''}</div><div class="siglabel">客戶簽章</div></div><div class="sigcell"><div class="sigbox"></div><div class="siglabel">${esc(co.name||'')}　（簽章）</div></div></div>`}
+  </div>`;
+}
+function printQuote(id){
+  const q=(state.quotes||[]).find(x=>x.id===id); if(!q) return;
+  showDocSheet([mdOf(q.date),'報價單',q.client,q.site||String(q.note||'').slice(0,20)].filter(Boolean).join(' '),docSheetHtml(q));
+}
+const DOC_PREF_KEY='pm_bill_pref';
+function docGo(kind){ state.tab='billing'; billingSub=kind==='報價單'?'quote':kind==='追加單'?'add':'req'; if(kind==='追加單') billViewMode='in'; }
+function docGoCompany(){ state.tab='manage'; }
+function showDocSheet(name,html){
+  const old=document.getElementById('print-overlay'); if(old) old.remove();
+  const ov=document.createElement('div'); ov.id='print-overlay';
+  ov.innerHTML=`<div class="pbar"><button class="btn" id="po-print" style="margin-left:auto">列印 / 存成 PDF</button><button class="act" id="po-tab" style="padding:0 14px" title="手機按列印沒反應時用這個">↗ 在瀏覽器開啟</button><button class="act" id="po-close" style="padding:0 14px">關閉</button></div><div class="pdoc"><div class="billwrap">${html}</div></div>`;
+  document.body.appendChild(ov); bindDocOverlay(ov,name); ov.scrollTop=0;
+}
 // 單張追加單 / 請款單的文件 HTML（供單張列印和批次列印共用）
 // internal=true：內帳版——把「分攤入本單」的內含項目逐筆攤開列出（含計算式），文件標「內帳版」，只給自己人看
 // pick：內帳版要列出的內含項目 id 集合（Set；null＝全部）。沒全列時合計改標「小計（僅列出項目）」
@@ -6397,8 +6619,8 @@ function billingDocInner(id, internal, pick){
   const internalSec=allocIns.length?`
     <div class="sec">內帳明細（內部備查）</div>
     <table><thead><tr><th>項目</th><th>計算式</th><th class="num">內含金額</th></tr></thead><tbody>
-      ${b.wrapAlloc?'':`<tr><td>本單自身項目</td><td>${billingLineMeta(b)||'—'}</td><td class="num">${money(ownPart)}</td></tr>`}
-      ${allocIns.map(e=>{ const raw=rawBillingAmount(e.x); const meta=billingLineMeta(e.x);
+      ${b.wrapAlloc?'':`<tr><td>本單自身項目</td><td>${billingLineMeta(b,true)||'—'}</td><td class="num">${money(ownPart)}</td></tr>`}
+      ${allocIns.map(e=>{ const raw=rawBillingAmount(e.x); const meta=billingLineMeta(e.x,true);
         return `<tr><td>${esc(e.x.note||'（未填說明）')}</td><td>${meta?`${meta} ＝ ${money(raw)}`:'—'}${Math.round(raw)!==Math.round(e.inAmt)?`<div style="font-size:11px;color:#9a5b1a">此筆只內含 ${money(e.inAmt)}（計算式全額 ${money(raw)}，差額仍在原單）</div>`:''}</td><td class="num">${money(e.inAmt)}</td></tr>`; }).join('')}
       ${b.wrapAlloc
         ?`<tr class="total-row"><td colspan="2">對外開單金額（以上項目已內含於本單計算式，不另加計）</td><td class="num">${money(amt)}</td></tr>`
@@ -6406,37 +6628,8 @@ function billingDocInner(id, internal, pick){
           ?`<tr class="total-row"><td colspan="2">小計（僅列出項目）</td><td class="num">${money(shownSum)}</td></tr>`
           :`<tr class="total-row"><td colspan="2">對外開單金額（本單＋內含合計）</td><td class="num">${money(amt)}</td></tr>`)}
     </tbody></table>`:'';
-  const co=issuerOf(b); // 開單公司（抬頭＋匯款資訊）
-  const coMeta=[co.taxId?'統一編號 '+esc(co.taxId):'', esc(co.addr||''), co.tel?'電話 '+esc(co.tel):''].filter(Boolean).join('<br>');
-  return `${co.name?`<div style="margin-bottom:8px">
-      <div style="font-size:16px;font-weight:800;letter-spacing:1px;color:#1E3A8A">${esc(co.name)}</div>
-      ${coMeta?`<div style="font-size:11px;color:#666;line-height:1.6;margin-top:2px">${coMeta}</div>`:''}
-    </div>`:''}
-    <h1>${esc(type)}${allocIns.length?'<span style="font-size:14px;background:#fde9d4;color:#9a5b1a;border-radius:6px;padding:2px 10px;margin-left:10px;vertical-align:middle">內帳版</span>':''}</h1>
-    <div class="meta">日期：${esc(b.date||'')}　|　案場：${esc(siteDisplayLabel(b.site)||'')}</div>
-    <table><tbody>
-      <tr><th style="width:90px">業主</th><td>${esc(clientPrint)}${type!=='追加單'&&b.method?`　（${esc(b.method)}）`:''}</td></tr>
-    </tbody></table>
-    <div class="sec">金額</div>
-    ${(()=>{ const rm=billingRooms(b); const showRooms=rm>1; const rk=String(b.remark||'').trim(); const showRk=!!rk;
-      const rkCell=showRk?`<td>${escBr(rk)}</td>`:'';
-      return `<table><thead><tr><th>項目</th><th>單位</th><th class="num">數量</th>${showRooms?'<th class="num">間數</th>':''}<th class="num">單價</th><th class="num">小計</th>${showRk?'<th>備註</th>':''}</tr></thead>
-      <tbody>
-        ${!isDark&&((b.printAmount!=null&&b.printAmount!=='')||(!b.wrapAlloc&&mergedIntoSum(b)>0)||allocOutSum(b)>0)
-          ? `<tr><td>${esc(b.note||type)}</td><td>式</td><td class="num">1</td>${showRooms?'<td class="num">—</td>':''}<td class="num">${money(amt)}</td><td class="num">${money(amt)}</td>${rkCell}</tr>`
-          : `<tr><td>${esc(b.note||type)}</td><td>${esc(b.unit||'')}</td><td class="num">${b.qty!==undefined?b.qty:'—'}</td>${showRooms?`<td class="num">${rm} 間</td>`:''}<td class="num">${b.unitPrice!==undefined?money(b.unitPrice)+(b.priceExpr?`<div style="font-size:10px;color:#777">${esc(b.priceExpr)}</div>`:''):'—'}</td><td class="num">${money(amt)}</td>${rkCell}</tr>`}
-        <tr class="total-row"><td colspan="${(showRooms?5:4)}">總金額</td><td class="num">${money(amt)}</td>${showRk?'<td></td>':''}</tr>`; })()}
-        ${(()=>{ const rm=billingRooms(b), rk=String(b.remark||'').trim()?1:0, cs=(rm>1?5:4), cs2=(rm>1?6:5)+rk;
-          return (outsourced&&Number(b.withholdPct)>0?(()=>{ const pct=Number(b.withholdPct); const wh=Math.round(amt*pct/100);
-          return `<tr><td colspan="${cs}">代扣所得稅 ${pct}%</td><td class="num">−${money(wh)}</td></tr>
-          <tr class="total-row"><td colspan="${cs}">本期實付</td><td class="num">${money(amt-wh)}</td></tr>
-          <tr><td colspan="${cs2}" style="padding-top:6px;font-size:13px;color:${b.withholdRefunded?'#555':'#9a5b1a'}">${b.withholdRefunded?`代扣款 ${money(wh)} 已於 ${esc(b.withholdRefundDate||'')} 回補（發票補開）`:`代扣款 ${money(wh)} 待補開發票後回補`}</td></tr>`; })():'')
-          ; })()}
-      </tbody></table>
-    ${billBankInfoHtml(co)}
-    ${internalSec}
-    ${photoSec}
-    <div class="sign">
+  const collapse=!isDark&&((b.printAmount!=null&&b.printAmount!=='')||(!b.wrapAlloc&&mergedIntoSum(b)>0)||allocOutSum(b)>0);
+  const sign=`<div class="sign">
       <div class="sigcell"><div class="sigbox"></div><div class="siglabel">${outsourced?'申請單位（發包廠商/工班）':'申請單位'}${applyUnitPrint?`<div style="font-size:13px;font-weight:400;margin-top:10px">${esc(applyUnitPrint)}</div>`:''}</div></div>
       ${type==='追加單'
         ? `<div class="sigcell"><div class="sigbox">${signImgHtml}</div><div class="siglabel">現場工程師確認項目</div></div>
@@ -6444,6 +6637,13 @@ function billingDocInner(id, internal, pick){
         : `<div class="sigcell"><div class="sigbox"></div><div class="siglabel">審核</div></div>
       <div class="sigcell"><div class="sigbox">${signImgHtml}</div><div class="siglabel">業主簽收</div></div>`}
     </div>`;
+  const pct=outsourced?(Number(b.withholdPct)||0):0;
+  const rowsAfter=t=>{ if(!(pct>0)) return ''; const wh=Math.round(amt*pct/100);
+    return `<tr><td>代扣所得稅 ${pct}%</td><td>−${money(wh)}</td></tr><tr class="grand"><td>本期實付</td><td>${money(t.total-wh)}</td></tr>
+      <tr><td colspan="2" style="font-size:12px;font-weight:400;color:${b.withholdRefunded?'#555':'#9a5b1a'}">${b.withholdRefunded?`代扣款 ${money(wh)} 已於 ${esc(b.withholdRefundDate||'')} 回補（發票補開）`:`代扣款 ${money(wh)} 待補開發票後回補`}</td></tr>`; };
+  return docSheetHtml(b,{amt,collapse,client:clientPrint,rowsAfter,sign,
+    badge:allocIns.length?'<div style="text-align:right"><span style="font-size:13px;background:#fde9d4;color:#9a5b1a;border-radius:6px;padding:2px 10px">內帳版</span></div>':'',
+    middle:(internalSec?`<div class="bluedoc">${internalSec}</div>`:'')+photoSec});
 }
 
 // 舊簽名列印時自動裁白邊：以前存的是整塊簽名板（含大片空白），簽小的印出來幾乎看不見。
@@ -6547,7 +6747,7 @@ function printBillingDoc(id, internal){
       <button class="act" id="po-close" style="padding:0 14px">關閉</button>
     </div>
     ${pickerBar}
-    <div class="pdoc"><div class="bluedoc"><div data-docfit="1">${inner}</div></div></div>`;
+    <div class="pdoc"><div class="billwrap"><div data-docfit="1">${inner}</div></div></div>`;
   document.body.appendChild(ov);
   smartFitBillingPhotos(ov); trimOverlaySignatures(ov);
   ov.querySelectorAll('[data-intpick]').forEach(cb=>cb.onchange=()=>{
@@ -6588,7 +6788,7 @@ function printBillingDocs(ids){
       <button class="act" id="po-tab" style="padding:0 14px" title="手機按列印沒反應時用這個">↗ 在瀏覽器開啟</button>
       <button class="act" id="po-close" style="padding:0 14px">關閉</button>
     </div>
-    <div class="pdoc"><div class="bluedoc">${pages}</div></div>`;
+    <div class="pdoc"><div class="billwrap">${pages}</div></div>`;
   document.body.appendChild(ov);
   smartFitBillingPhotos(ov); trimOverlaySignatures(ov);
   bindDocOverlay(ov,billFileName(ids.map(i=>state.billings.find(x=>x.id===i)).filter(Boolean)));
@@ -6846,7 +7046,6 @@ function locLabel(key){
 // 分攤草稿：使用者勾選分攤人、調整金額時暫存於此
 let toolDraft=null; // {date,brand,model,amount,picks:{empId:amount}}
 let formOpen={}; // 哪些新增表單 / 分組是展開的（keyed by form id）
-let billingReqDraft=null, billingAddDraft=null; // 合作案複製內容用；案場/單位/數量/單價不帶入
 let raiseEmpId=null;
 
 function viewTools(){
@@ -7245,7 +7444,7 @@ function dealCalc(d){
   const fund=profit-bonus;
   return {profit,bonus,fund,tax,isDeal:false};
 }
-let dealPosting=null, dealEditId=null, dealCarry=null, coopCarry=null, billEditId=null, dealAccPick=null, billingAddEditId=null; // 入帳/編輯/帶去/請款編輯/選帳戶中
+let dealPosting=null, dealEditId=null, dealCarry=null, coopCarry=null, dealAccPick=null; // 入帳/編輯/帶去/請款編輯/選帳戶中
 let billMergeSrc=null; // 追加單「分攤→」選目標中
 let billViewMode='in'; // 追加單視角：'in'＝對內（全部內帳）、'out'＝對外（業主看的）
 let billAllocOpen={}; // 目標單底下「內含內帳」收合狀態（點開看）
@@ -7625,8 +7824,7 @@ function viewBillingReq(){
   const totalSettled=ownAll.filter(b=>b.settled).reduce((s,b)=>s+billingAmount(b),0);
   const unsettled=total-totalSettled;
   const childTotal=list.filter(isChildBill).reduce((s,b)=>s+billingAmount(b),0);
-  const siteSelOpts=siteSelectOptions();
-
+  
   // 依案場分組
   const groups={};
   list.forEach(b=>{ const k=parentSiteName(b.site)||'（未填案場）'; (groups[k]=groups[k]||[]).push(b); });
@@ -7660,13 +7858,14 @@ function viewBillingReq(){
             ${isOutsourcedBill(b)?(()=>{ const pct=Number(b.withholdPct)||0; const wh=Math.round(billingAmount(b)*pct/100);
               return `<div style="margin-top:6px;font-size:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                 <span style="color:var(--muted)">代扣所得稅</span><input type="number" data-wh-pct="${b.id}" value="${b.withholdPct!=null?b.withholdPct:''}" placeholder="0" min="0" step="0.5" style="width:52px;height:26px;text-align:right">%
-                ${pct>0?`<span style="color:${b.withholdRefunded?'var(--muted)':'var(--danger)'}">＝ −${money(wh)}，本期實付 ${money(billingAmount(b)-wh)}</span>${b.withholdRefunded?`<span style="color:var(--muted)">✓ 已回補 ${esc(b.withholdRefundDate||'')}</span><button class="act" data-wh-refund="${b.id}" style="font-size:11px;height:24px">取消回補</button>`:`<span class="tag" style="background:#fee2e2;color:#991b1b">代扣 ${money(wh)} 待回補</span><button class="act" data-wh-refund="${b.id}" style="font-size:11px;height:24px;border:1px solid var(--accent);color:var(--accent)">代扣已回補</button>`}`:''}
+                ${pct>0?`<span style="color:${b.withholdRefunded?'var(--muted)':'var(--danger)'}">＝ −${money(wh)}，本期實付 ${money(billGross(b)-wh)}</span>${b.withholdRefunded?`<span style="color:var(--muted)">✓ 已回補 ${esc(b.withholdRefundDate||'')}</span><button class="act" data-wh-refund="${b.id}" style="font-size:11px;height:24px">取消回補</button>`:`<span class="tag" style="background:#fee2e2;color:#991b1b">代扣 ${money(wh)} 待回補</span><button class="act" data-wh-refund="${b.id}" style="font-size:11px;height:24px;border:1px solid var(--accent);color:var(--accent)">代扣已回補</button>`}`:''}
               </div>`; })():''}
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;flex-shrink:0">
             <button class="act ${b.settled?'':'muted'}" data-togglesettle="${b.id}" style="${b.settled?'color:var(--accent)':''}">${b.settled?settleLabels(b).on:settleLabels(b).off}</button>
-            ${isCoopSiteValue(b.site)?`<button class="act" data-copy-req="${b.id}">複製內容</button>`:''}
-            <button class="act" data-billprint="${b.id}">列印</button>
+            <button class="act" data-docedit="${b.id}">改</button>
+            <button class="act" data-doccopy="${b.id}">複製</button>
+            <button class="act" data-billprint="${b.id}" style="border:1px solid var(--accent);border-radius:8px;color:var(--accent);font-weight:600">匯出 PDF</button>
             <button class="act danger" data-delbill="${b.id}">刪</button>
           </div>
         </div>
@@ -7703,27 +7902,8 @@ function viewBillingReq(){
     ${childTotal>0?`<div class="metric"><div class="l">子案場工程款（母案場成本）</div><div class="v" style="font-size:21px;color:#9a5b1a">${money(childTotal)}</div></div>`:''}
     <div class="metric"><div class="l">對業主未收款合計</div><div class="v" style="font-size:21px">${money(unsettled)}</div></div>
   </div>
-  <div class="card">
-    ${foldBtn('bnr','新增請款單')}
-    ${formOpen.bnr?`<div class="row" style="margin-top:8px">
-      <div class="field"><label>日期</label><input type="date" id="bnr-date" value="${billingReqDraft?esc(billingReqDraft.date):localISODate()}"></div>
-      <div class="field" style="flex:1;min-width:150px"><label>案場</label><select id="bnr-site">${siteSelOpts}</select></div>
-      <div class="field"><label>單位</label><input id="bnr-unit" value="式" placeholder="式、天、坪" style="width:90px"></div>
-      <div class="field"><label>數量</label><input type="number" id="bnr-qty" min="0" step="0.01" value="${billingReqDraft?'':'1'}" style="width:90px"></div>
-      <div class="field"><label>間數</label><input type="number" id="bnr-rooms" min="1" step="1" value="${billingReqDraft&&billingReqDraft.rooms?billingReqDraft.rooms:'1'}" title="複數房間：數量 × 間數 × 單價" style="width:80px"></div>
-      <div class="field"><label>單價（可複價）</label><input id="bnr-unit-price" inputmode="decimal" placeholder="140+140" style="width:130px"><div id="bnr-price-hint" style="font-size:11px;color:var(--muted);height:14px"></div></div>
-      <div class="field"><label>小計</label><div id="bnr-subtotal" class="num" style="height:36px;display:flex;align-items:center;font-weight:700">$0</div></div>
-      <div class="field"><label>方式</label><input id="bnr-method" placeholder="匯款" value="${billingReqDraft?esc(billingReqDraft.method):''}" style="width:100px"></div>
-      <div class="field"><label>業主</label><input id="bnr-client" list="client-memory-list" placeholder="業主名稱" value="${billingReqDraft?esc(billingReqDraft.client):''}" style="width:110px"></div>
-      <div class="field" style="min-width:150px"><label>開單公司</label><select id="bnr-issuer">${myCompanyList().map(c=>`<option value="${esc(c.id)}" ${billingReqDraft&&billingReqDraft.issuerId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
-      <div class="field" style="flex:1;min-width:180px"><label>說明</label><input id="bnr-note" placeholder="例：第一期工程款" value="${billingReqDraft?esc(billingReqDraft.note):''}"></div>
-      <div class="field" style="flex:1;min-width:150px"><label>備註（印在項目後面）</label><input id="bnr-remark" placeholder="選填" value="${billingReqDraft?esc(billingReqDraft.remark||''):''}"></div>
-      <div class="field"><label>收款狀態</label><select id="bnr-settled"><option value="">未收款</option><option value="1" ${billingReqDraft&&billingReqDraft.settled?'selected':''}>已收款</option></select></div>
-    </div>
-    <div class="row" style="margin-top:10px"><button class="btn" id="bnr-add">＋ 新增請款單</button></div>`:''}
-    ${dataListHtml('client-memory-list', knownClients())}
-  </div>
-  ${list.length===0?'<div class="card"><div class="empty">尚無請款單。點上方「新增請款單」開始登記。</div></div>':siteCards+pausedSection}`;
+  ${docEntryHtml('請款單')}
+  ${list.length===0?'<div class="card"><div class="empty">尚無請款單。點上方「開新請款單」開始登記。</div></div>':siteCards+pausedSection}`;
 }
 
 // ---- 追加單 ----
@@ -7736,8 +7916,7 @@ function viewBillingAdd(){
   const totalSettled=ownAll.filter(b=>b.settled).reduce((s,b)=>s+billingAmount(b),0);
   const unsettled=total-totalSettled;
   const childTotal=list.filter(isChildBill).reduce((s,b)=>s+billingAmount(b),0);
-  const siteSelOpts=siteSelectOptions();
-
+  
   // 依案場分組，預設收合
   const groups={};
   list.forEach(b=>{ const k=parentSiteName(b.site)||'（未填案場）'; (groups[k]=groups[k]||[]).push(b); });
@@ -7758,33 +7937,7 @@ function viewBillingAdd(){
     // 分攤標籤（→ 目標 $金額 ✕）與「已分攤內帳單」的灰色列（可縮排掛在目標單底下）
     const allocTagsFor=(bb)=>(bb.allocOut||[]).map((a,i)=>{ const tgt=state.billings.find(x=>x.id===a.to);
       return `<span style="display:inline-flex;align-items:center;gap:4px;background:#eef6ff;color:#1d4ed8;border-radius:6px;padding:2px 6px;margin:2px;font-size:12px">→ ${tgt?esc(String(tgt.note||tgt.date||'').slice(0,16)):'（目標已刪）'} ${money(a.amount)}<button data-allocdel="${bb.id}::${i}" style="border:none;background:none;color:var(--danger);cursor:pointer;font-size:12px;padding:0 2px" title="撤銷這筆分攤">✕</button></span>`; }).join('');
-    // 編輯表單（一般列與暗單列共用）
-    const addEditFormFor=(b,sep)=>{
-      const siteOpts=siteSelectOptions(b.site);
-      return `<div style="${sep}padding:14px 0 10px">
-          <div style="font-size:12px;font-weight:700;color:#6366f1;margin-bottom:10px">編輯此筆${isFullyAllocated(b)?'（內帳暗單：改完若金額大於已分攤合計，會浮回一般清單顯示差額）':''}</div>
-          <div class="row">
-            <div class="field"><label>日期</label><input type="date" id="bae-date" value="${b.date||''}"></div>
-            <div class="field" style="flex:1;min-width:140px"><label>案場</label><select id="bae-site">${siteOpts}</select></div>
-            <div class="field"><label>單位</label><input id="bae-unit" value="${esc(b.unit||'式')}" style="width:80px"></div>
-            <div class="field"><label>數量</label><input type="number" id="bae-qty" value="${b.qty!==undefined?b.qty:1}" min="0" step="0.01" style="width:80px"></div>
-            <div class="field"><label>間數</label><input type="number" id="bae-rooms" value="${billingRooms(b)}" min="1" step="1" title="複數房間：數量 × 間數 × 單價" style="width:75px"></div>
-            <div class="field"><label>單價（可複價）</label><input id="bae-unit-price" inputmode="decimal" value="${esc(String(b.priceExpr||(b.unitPrice!==undefined?b.unitPrice:billingAmount(b))))}" placeholder="140+140" style="width:120px"><div id="bae-price-hint" style="font-size:11px;color:var(--muted);height:14px"></div></div>
-            <div class="field"><label>小計</label><div id="bae-subtotal" class="num" style="height:36px;display:flex;align-items:center;font-weight:700">${money(billingAmount(b))}</div></div>
-            <div class="field"><label>業主</label><input id="bae-client" list="client-memory-list" value="${esc(b.client||'')}" style="width:100px"></div>
-            <div class="field" style="min-width:150px"><label>開單公司</label><select id="bae-issuer">${myCompanyList().map(c=>`<option value="${esc(c.id)}" ${(b.issuerId||myCompanyList()[0].id)===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
-            <div class="field" style="flex:1;min-width:180px"><label>說明（追加項目）</label><input id="bae-note" value="${esc(b.note||'')}" placeholder="例：追加防水工程"></div>
-            <div class="field" style="flex:1;min-width:150px"><label>備注（可換行）</label><textarea id="bae-remark" rows="2" placeholder="其他備注">${esc(b.remark||'')}</textarea></div>
-            <div class="field"><label>收款狀態</label><select id="bae-settled"><option value="">未收款</option><option value="1" ${b.settled?'selected':''}>已收款</option></select></div>
-          </div>
-          <div style="display:flex;gap:8px;margin-top:8px">
-            <button class="btn" data-bae-ok="${b.id}">儲存</button>
-            <button class="act muted" data-bae-cancel="1" style="cursor:pointer;height:40px">取消</button>
-          </div>
-        </div>`;
-    };
     const allocRow=(bb)=>{
-      if(billingAddEditId===bb.id) return `<div style="border-top:1px solid var(--line)">${addEditFormFor(bb,'')}</div>`;
       return `<div style="border-top:1px solid var(--line);padding:10px 0;opacity:.75">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
         <div style="flex:1;min-width:0">
@@ -7803,7 +7956,7 @@ function viewBillingAdd(){
         </div>
         <div style="display:flex;gap:4px;flex-wrap:wrap;flex-shrink:0">
           <button class="act" data-billprint="${bb.id}">列印</button>
-          <button class="act" data-billedit-add="${bb.id}">改</button>
+          <button class="act" data-docedit="${bb.id}">改</button>
           <button class="act danger" data-delbill="${bb.id}">刪</button>
         </div>
       </div>
@@ -7874,8 +8027,6 @@ function viewBillingAdd(){
       const thumbs=photos.map((url,i)=>`<div style="position:relative;display:inline-block;vertical-align:top;margin:3px"><img src="${url}" class="photo-thumb" style="width:80px;height:60px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button data-photodel="${b.id}" data-photoidx="${i}" style="position:absolute;top:-5px;right:-5px;width:20px;height:20px;border-radius:50%;border:none;background:var(--danger);color:#fff;font-size:11px;cursor:pointer;padding:0;line-height:20px;text-align:center">✕</button></div>`).join('');
       const sep=idx>0?'border-top:1px solid var(--line);':'';
 
-      if(billingAddEditId===b.id) return addEditFormFor(b,sep);
-
       const allocList=()=>allocTagsFor(b);
       // 已全數分攤出去：由 buildSection 收合到目標單底下呈現（此分支為保險）
       if(isFullyAllocated(b)) return allocRow(b);
@@ -7915,10 +8066,10 @@ function viewBillingAdd(){
             <button class="act ${b.settled?'':'muted'}" data-togglesettle="${b.id}" style="${b.settled?'color:var(--accent)':''}">${b.settled?settleLabels(b).on:settleLabels(b).off}</button>
             <button class="act" data-mergestart="${b.id}" title="金額分攤到同案場一或多張追加單，本單內帳保留">分攤→</button>
             ${ms>0?`<button class="act" data-wraptoggle="${b.id}" title="加總：分攤入直接加進對外金額。內含：本單是對外包裝單，分攤入視為內容物不加總，對外＝本單計算式" style="${b.wrapAlloc?'color:#1d4ed8;border:1px solid #1d4ed8;border-radius:6px':''}">${b.wrapAlloc?'內含模式':'分攤入：加總'}</button>`:''}
-            <button class="act" data-billedit-add="${b.id}">改</button>
+            <button class="act" data-docedit="${b.id}">改</button>
             <button class="act" data-billprint-int="${b.id}" title="對內視角列印：有內含項目時自動攤開列出（標「內帳版」）；要印給業主的請切「對外」視角再印">列印</button>
             ${billMoreOpen[b.id]?`<button class="act" data-printamt="${b.id}" title="對外開單金額（議價/含併入時蓋過計算式）">${(b.printAmount!=null&&b.printAmount!=='')?'改對外金額':'設對外金額'}</button>
-            <button class="act" data-copy-add="${b.id}">複製</button>`:''}
+            <button class="act" data-doccopy="${b.id}">複製</button>`:''}
             <button class="act" data-billmore="${b.id}" title="更多功能（設對外金額、複製）">${billMoreOpen[b.id]?'×':'⋯'}</button>
             <button class="act danger" data-delbill="${b.id}">刪</button>
           </div>
@@ -7978,25 +8129,7 @@ function viewBillingAdd(){
       ?'業主視角：只列會給業主的單與對外金額；已分攤掉的內帳單不顯示、內帳數字全部隱藏。這裡看到什麼，印出來就是什麼。'
       :'內帳視角：全部單據，含分攤明細（藍色標籤）、計算式與對外金額差異、已分攤的備查單（灰色）。'}</span>
   </div>
-  ${billViewMode==='out'?'':`<div class="card">
-    ${foldBtn('bna','新增追加單')}
-    ${formOpen.bna?`<div class="row" style="margin-top:8px">
-      <div class="field"><label>日期</label><input type="date" id="bna-date" value="${billingAddDraft?esc(billingAddDraft.date):localISODate()}"></div>
-      <div class="field" style="flex:1;min-width:150px"><label>案場</label><select id="bna-site">${siteSelectOptions(billingAddDraft?billingAddDraft.site:'')}</select></div>
-      <div class="field"><label>單位</label><input id="bna-unit" value="${billingAddDraft?esc(billingAddDraft.unit||'式'):'式'}" placeholder="式、天、坪" style="width:90px"></div>
-      <div class="field"><label>數量</label><input type="number" id="bna-qty" min="0" step="0.01" value="${billingAddDraft?(billingAddDraft.qty!==undefined?billingAddDraft.qty:''):'1'}" style="width:90px"></div>
-      <div class="field"><label>間數</label><input type="number" id="bna-rooms" min="1" step="1" value="${billingAddDraft&&billingAddDraft.rooms?billingAddDraft.rooms:'1'}" title="複數房間：數量 × 間數 × 單價" style="width:80px"></div>
-      <div class="field"><label>單價（可複價）</label><input id="bna-unit-price" inputmode="decimal" placeholder="140+140" value="${billingAddDraft?esc(String(billingAddDraft.priceExpr||(billingAddDraft.unitPrice!==undefined?billingAddDraft.unitPrice:''))):''}" style="width:130px"><div id="bna-price-hint" style="font-size:11px;color:var(--muted);height:14px"></div></div>
-      <div class="field"><label>小計</label><div id="bna-subtotal" class="num" style="height:36px;display:flex;align-items:center;font-weight:700">${billingAddDraft?money((Number(billingAddDraft.qty)||0)*(Number(billingAddDraft.unitPrice)||0)*(Number(billingAddDraft.rooms)||1)):'$0'}</div></div>
-      <div class="field" style="min-width:150px"><label>開單公司</label><select id="bna-issuer">${myCompanyList().map(c=>`<option value="${esc(c.id)}" ${billingAddDraft&&billingAddDraft.issuerId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
-      <div class="field"><label>業主</label><input id="bna-client" list="client-memory-list" placeholder="業主名稱" value="${billingAddDraft?esc(billingAddDraft.client):''}" style="width:110px"></div>
-      <div class="field" style="flex:1;min-width:180px"><label>說明（追加項目）</label><input id="bna-note" placeholder="例：追加防水工程" value="${billingAddDraft?esc(billingAddDraft.note):''}"></div>
-      <div class="field" style="flex:1;min-width:150px"><label>備注（可換行）</label><textarea id="bna-remark" rows="2" placeholder="其他備注">${billingAddDraft?esc(billingAddDraft.remark):''}</textarea></div>
-      <div class="field"><label>收款狀態</label><select id="bna-settled"><option value="">未收款</option><option value="1" ${billingAddDraft&&billingAddDraft.settled?'selected':''}>已收款</option></select></div>
-    </div>
-    <div class="row" style="margin-top:10px"><button class="btn" id="bna-add">＋ 新增追加單</button></div>`:''}
-    ${dataListHtml('client-memory-list', knownClients())}
-  </div>`}
+  ${billViewMode==='out'?'':docEntryHtml('追加單')}
   ${list.length===0?'<div class="card"><div class="empty">尚無追加單。點上方「新增追加單」開始登記，新增後可在每張卡片上傳施作照片。</div></div>':siteCards+pausedSection}`;
 }
 
@@ -8360,20 +8493,6 @@ function viewBilling(){
     }
     const rowFor=b=>{
       const docType=b.docType||'請款單';
-      if(billEditId===b.id){
-        return `<tr><td colspan="8" style="background:var(--bg)">
-          <div class="row" style="margin:6px 0">
-            <div class="field"><label>類型</label><select id="be-type"><option value="請款單" ${docType==='請款單'?'selected':''}>請款單</option><option value="追加單" ${docType==='追加單'?'selected':''}>追加單</option></select></div>
-            <div class="field"><label>請款日</label><input type="date" id="be-date" value="${b.date||''}"></div>
-            <div class="field"><label>金額</label><input type="number" id="be-amount" value="${b.amount||0}" step="1000" style="width:120px"></div>
-            <div class="field"><label>方式</label><input id="be-method" value="${esc(b.method||'')}" style="width:100px"></div>
-            <div class="field"><label>業主</label><input id="be-client" list="client-memory-list" value="${esc(b.client||'')}" style="width:110px"></div>
-            <div class="field"><label>備註</label><input id="be-note" value="${esc(b.note||'')}" style="width:130px"></div>
-            <button class="btn" data-billeditok="${b.id}">儲存</button>
-            <button class="act muted" data-billeditcancel="1" style="cursor:pointer;height:36px">取消</button>
-          </div>
-        </td></tr>`;
-      }
       const typeStyle=docType==='追加單'?'background:#fde9d4;color:#9a5b1a':'background:#e3efe9;color:var(--accent)';
       const photos=billingPhotos[b.id]||[];
       const thumbs=photos.map((url,i)=>`<div style="position:relative;display:inline-block;vertical-align:top"><img src="${url}" class="photo-thumb" style="width:80px;height:60px;object-fit:cover;border-radius:5px;border:1px solid var(--line)"><button data-photodel="${b.id}" data-photoidx="${i}" style="position:absolute;top:-5px;right:-5px;width:20px;height:20px;border-radius:50%;border:none;background:var(--danger);color:#fff;font-size:12px;cursor:pointer;padding:0;line-height:20px;text-align:center">✕</button></div>`).join('');
@@ -8383,7 +8502,7 @@ function viewBilling(){
       <td>${esc(b.method||'')}</td><td>${esc(b.client||'')}</td>
       <td><button class="act ${b.settled?'':'muted'}" data-togglesettle="${b.id}" data-fromtrack="1" style="${b.settled?'color:var(--accent)':''}">${b.settled?settleLabels(b).on:settleLabels(b).off}</button></td>
       <td>${esc(b.note||'')}</td>
-      <td><button class="act" data-billprint="${b.id}">列印</button> <button class="act" data-billedit="${b.id}">改</button> <button class="act danger" data-delbill="${b.id}">刪</button></td>
+      <td><button class="act" data-billprint="${b.id}">列印</button> <button class="act" data-docedit="${b.id}">改</button> <button class="act danger" data-delbill="${b.id}">刪</button></td>
     </tr>
     <tr style="background:var(--bg)">
       <td colspan="8" style="padding:5px 10px 8px">
