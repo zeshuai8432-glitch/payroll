@@ -528,7 +528,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29f-autolist';
+const APP_VERSION = 'v2026.12.29g-direct';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -1147,15 +1147,15 @@ function pinyouBillLinks(){
   if(!state.parkAccId) return undefined;
   const out=[], seen=new Set();
   state.deals.forEach(d=>{
-    if(!d||!d.autoSiteId||d.moneyAcc!==state.parkAccId) return;
+    if(!d||!d.autoSiteId||!d.moneyAcc) return; // 沒選帳戶的先不連（卡片會提醒）
     const site=state.sites.find(x=>x.id===d.autoSiteId); if(!site) return;
     const top=site.parentSiteId?(state.sites.find(x=>x.id===site.parentSiteId)||site):site;
     // 合作案的子案場＝品佑付給我們的工程款，要連。非合作案的母案場自己也有請款時，子案場只是我們內部拆帳（已含在母案場的單裡），不能再算一次
     if(top!==site&&!top.coop&&top.type!=='合作案'&&dealBillsForSite(top).some(b=>billingAmount(b))) return;
-    const keep=1-(Number(d.taxPct)||0)/100;
+    const keep=1-(Number(d.taxPct)||0)/100, direct=d.moneyAcc!==state.parkAccId; // direct＝品佑直接匯到我們自己的戶頭：一樣是品佑的成本，但已付清、不算品佑欠我們
     dealBillsForSite(site).forEach(b=>{
       const amt=Math.round(billingAmount(b)*keep*100)/100; if(!amt||seen.has(b.id)) return; seen.add(b.id);
-      out.push({id:b.id,date:b.date||'',sid:top.id,site:top.name,item:[b.docType||'請款單',site.parentSiteId?site.name:'',String(b.note||'').split(/\r?\n/)[0].slice(0,40)].filter(Boolean).join(' '),amount:amt});
+      out.push({id:b.id,date:b.date||'',sid:top.id,site:top.name,item:[b.docType||'請款單',site.parentSiteId?site.name:'',String(b.note||'').split(/\r?\n/)[0].slice(0,40)].filter(Boolean).join(' '),amount:amt,...(direct?{direct:1}:{})});
     });
   });
   return out;
@@ -1665,7 +1665,7 @@ function pyEnableLink(){
 function pyLinkCardHtml(){
   // 有已收款的單、但案場沒選「錢進哪個帳戶」：不會連過去，要講出來，不然會以為漏掉
   const noAcc=state.parkAccId?state.deals.filter(d=>d&&d.autoSiteId&&!d.moneyAcc):[];
-  const accHtml=noAcc.length?`<div style="background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:9px 12px;margin-top:8px;font-size:13px">⚠ 這些案場沒選「錢進哪個帳戶」，已收款的請款<b>不會連到品佑帳本</b>：${noAcc.map(d=>esc(d.name)+' '+money(d.amount)).join('、')}。<br>是品佑付的，請到「員工/案場」把帳戶選成品佑帳戶。</div>`:'';
+  const accHtml=noAcc.length?`<div style="background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:9px 12px;margin-top:8px;font-size:13px">⚠ 這些案場沒選「錢進哪個帳戶」，已收款的請款<b>不會連到品佑帳本</b>：${noAcc.map(d=>esc(d.name)+' '+money(d.amount)).join('、')}。<br>請到「員工/案場」選：錢放在品佑那裡的選品佑帳戶，直接匯給你們的選你們自己的帳戶。</div>`:'';
   const back=pyBackCosts();
   const backHtml=accHtml+(back.length?`<div style="background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:9px 12px;margin-top:8px;font-size:13px">⚠ 有 ${back.length} 筆（${money(back.reduce((s,c)=>s+(Number(c.amount)||0),0))}）是品佑付給你們的錢，被當成案場成本帶回來了，會讓毛利變少。${back.slice(0,5).map(c=>`<div>・${esc(siteName(c.siteId))}　${esc(c.item||'')}　${money(c.amount)}</div>`).join('')}${back.length>5?'…':''}<button class="act" id="py-back-fix" style="margin-top:6px;border:1px solid var(--warn-ink);border-radius:6px;padding:0 10px;height:30px;color:var(--warn-ink)">移除這 ${back.length} 筆</button></div>`:'');
   const btn=`<button class="act" id="py-check" style="border:1px solid var(--accent);border-radius:8px;padding:0 12px;height:34px;color:var(--accent)">${pyChecking?'核對中…':'立即核對'}</button>`;

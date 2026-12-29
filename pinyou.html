@@ -114,7 +114,7 @@
 <nav id="nav"></nav>
 <main id="app"></main>
 <script>
-const APP_VERSION = 'vP2026.12.29c-fresh'; // 版本號顯示在頁首，方便確認拿到新版
+const APP_VERSION = 'vP2026.12.29d-direct'; // 版本號顯示在頁首，方便確認拿到新版
 const LS='pinyou_data_v1';
 // ── 雲端端對端加密（與 payroll／簡化版共用同一組密碼與鑰匙；同網域共用 localStorage，解鎖一次三系統都通）──
 const E2E_SALT='PMENC1|dz-gx-py|2026';
@@ -265,7 +265,7 @@ const prBridgeOn=()=>!!(state&&state.prBridge);
 function prImportedRows(){
   const exp=(state.expenses||[]).filter(x=>x&&(x.payrollId||x.payrollLedgerId));
   const inc=(state.incomes||[]).filter(x=>x&&x.payrollLedgerId);
-  const kind=x=>x.payrollId?'案場成本':(x.partnerEarned?'發包款':'代支出');
+  const kind=x=>x.payrollId?'案場成本':(x.partnerEarned||x.paidDirect?'發包款':'代支出');
   const g={};
   exp.forEach(x=>{ const k=kind(x); (g[k]=g[k]||{n:0,sum:0}); g[k].n++; g[k].sum+=Number(x.amount)||0; });
   if(inc.length){ g['代收']={n:inc.length,sum:inc.reduce((s,x)=>s+(Number(x.amount)||0),0)}; }
@@ -846,7 +846,7 @@ function viewExp(){
       </tr>`;
     }
     return `<tr>
-      <td>${esc(x.date)}</td><td>${esc(x.site)}</td><td>${esc(x.item)}${x.payrollId?'<span class="tag" style="background:#dbeafe;color:#2563eb;margin-left:4px">PAYROLL</span>':''}${isPartnerTx(x)?`<span class="tag" style="background:#fef3c7;color:#92400e;margin-left:4px">代支出·${esc(partnerOf(x))}</span>`:''}${isPartnerEarned(x)?`<span class="tag" style="background:#fde68a;color:#92400e;margin-left:4px">發包款·${esc(partnerOf(x))}</span>`:''}</td>
+      <td>${esc(x.date)}</td><td>${esc(x.site)}</td><td>${esc(x.item)}${x.payrollId?'<span class="tag" style="background:#dbeafe;color:#2563eb;margin-left:4px">PAYROLL</span>':''}${x.paidDirect?`<span class="tag" style="background:#dcfce7;color:#166534;margin-left:4px">發包款·已直接匯款</span>`:''}${isPartnerTx(x)?`<span class="tag" style="background:#fef3c7;color:#92400e;margin-left:4px">代支出·${esc(partnerOf(x))}</span>`:''}${isPartnerEarned(x)?`<span class="tag" style="background:#fde68a;color:#92400e;margin-left:4px">發包款·${esc(partnerOf(x))}</span>`:''}</td>
       <td class="num" style="color:var(--danger)">${money(x.amount)}</td>
       <td>${esc(x.account||'')}</td>
       <td>${esc(x.method||'')}</td><td>${esc(x.note||'')}</td>
@@ -1132,7 +1132,7 @@ function printProjectPL(pid){
   const c=projCalc(pj);
   const exps=state.expenses.filter(x=>x.site===pj.name).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
   const incs=state.incomes.filter(x=>x.site===pj.name).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
-  const byItem={}; exps.forEach(x=>{ const k=isPartnerEarned(x)?('發包款·'+partnerOf(x)):(x.item||'其他'); byItem[k]=(byItem[k]||0)+num(x.amount); });
+  const byItem={}; exps.forEach(x=>{ const k=isPartnerEarned(x)||x.paidDirect?('發包款·'+partnerOf(x)):(x.item||'其他'); byItem[k]=(byItem[k]||0)+num(x.amount); });
   const itemRows=Object.entries(byItem).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${money(v)}</td></tr>`).join('');
   const inner=`<div class="pdoc">
     ${repHeader('案場損益表',[['案場',pj.name],['列印日',today()]])}
@@ -1760,7 +1760,7 @@ async function checkPayrollCosts(showFail,force){
 let prDoc=null, prPlan=null, prLinkMsg='';
 const prAutoOn=()=>!!(state&&state.prAuto);
 const isPrLinked=x=>!!(x&&x.lk&&!x.lkOff&&prAutoOn());
-const lkSnap=o=>JSON.stringify([o.date||'',String(o.item||''),Math.round((Number(o.amount)||0)*100)/100,o.account||'']);
+const lkSnap=o=>JSON.stringify([o.date||'',String(o.item||''),Math.round((Number(o.amount)||0)*100)/100,o.account||''].concat(o.direct?[1]:[]));
 const linkFreeId=(base,del)=>{ if(!del.has(base)) return base; let n=2; while(del.has(base+'~'+n)) n++; return base+'~'+n; };
 const PR_ACC={dz:'東澤工程行',gx:'廣昕工程行',py:'品佑工程有限公司'};
 const PT0=PARTNERS[0];
@@ -1784,7 +1784,7 @@ function prLinkItems(dd){
       out.push({kind:'park',base:'pk-'+t.id,key:String(t.id),date:t.date||'',item:String(t.note||'品佑代支出'),amount:num(t.amount),account:PR_ACC.py,wage:t.payrollWage||''}); }
     else if(!(t.autoDealId&&autoDeal.has(t.autoDealId))) // 案場請款改由下面一張一張連；其他進帳不知道是什麼錢，留給使用者分類
       out.push({kind:'other',base:'pe-'+t.id,key:String(t.id),psite:'',date:t.date||'',item:String(t.note||'進帳'),amount:num(t.amount),account:PR_ACC.py}); });
-  (dd.pyLink||[]).forEach(b=>out.push({kind:'bill',base:'pb-'+b.id,key:'bill-'+b.id,bid:b.id,sid:b.sid,psite:b.site,date:b.date||'',item:b.item,amount:num(b.amount),account:PR_ACC.py}));
+  (dd.pyLink||[]).forEach(b=>out.push({kind:'bill',base:'pb-'+b.id,key:'bill-'+b.id,bid:b.id,sid:b.sid,psite:b.site,date:b.date||'',item:b.item,amount:num(b.amount),account:PR_ACC.py,direct:!!b.direct}));
   return out;
 }
 const isOldEarn=x=>!!(x&&x.payrollLedgerId&&!/^bill-/.test(x.payrollLedgerId)&&isDzRow(x)&&(x.partnerEarned?/^(請款|分潤)進帳·/.test(String(x.item||'')):/做外面的/.test(String(x.note||''))));
@@ -1801,7 +1801,8 @@ function prBuildPlan(dd,revive){
     let row=find[(it.kind==='cost'?'c:':'l:')+it.key]||null;
     const snap=lkSnap(it);
     if(!row&&it.wage){ const w=wageRow[it.item.replace(/\s/g,'')]; if(w&&!keys.has(String(w.payrollLedgerId||''))) row=w; } // 同一期工資以前換過編號
-    const site=it.kind==='park'?PT0.site:(it.kind==='other'?'':prMapSite(it.sid,it.psite));
+    let site=it.kind==='park'?PT0.site:(it.kind==='other'?'':prMapSite(it.sid,it.psite));
+    if(it.direct&&site==='__held__') site='-'; // 做外面的、錢又直接進他們戶頭：跟品佑無關
     if(row){
       used.add(row.id);
       if(row.lkOff) return;
@@ -1824,16 +1825,18 @@ function prBuildPlan(dd,revive){
   return plan;
 }
 const siteOfRow=x=>state.incomes.includes(x)?'__held__':x.site;
+// 直接匯給他們的：品佑的案場成本，但已經付清，不能算進「品佑尚欠」；放在品佑這裡的才算
+function prSetDirect(row,it){ if(it.direct){ delete row.partnerEarned; row.paidDirect=true; row.note=`發包給${PT0.label}，已直接匯款（PAYROLL：${it.psite}）`; } else { delete row.paidDirect; row.partnerEarned=true; row.note=`發包給${PT0.label}（PAYROLL：${it.psite}）`; } }
 function prMakeRow({it,snap,site,id}){
   const held=site==='__held__', row={id,date:it.date,site:held?PARK_SITE:site,item:it.item,amount:it.amount,account:it.account,method:'',partner:PT0.label,lk:snap,lkSite:1};
   if(it.kind==='cost') row.payrollId=it.key; else row.payrollLedgerId=it.key;
   if(it.kind==='park'){ row.partnerAcct=true; row.note='PAYROLL 品佑代支出帳戶'; if(it.wage) row.payrollWage=it.wage; }
-  else if(it.kind==='bill'){ if(held){ row.partnerAcct=true; row.note=`代收（${PT0.label}做外面的）·${it.psite}`; } else { row.partnerEarned=true; row.note=`發包給${PT0.label}（PAYROLL：${it.psite}）`; } }
+  else if(it.kind==='bill'){ if(held){ row.partnerAcct=true; row.note=`代收（${PT0.label}做外面的）·${it.psite}`; } else prSetDirect(row,it); }
   else row.note='';
   (held?state.incomes:state.expenses).push(row);
 }
 const prDropRows=l=>{ const ids=new Set(l.map(x=>x.id)); state.expenses=state.expenses.filter(x=>!ids.has(x.id)); state.incomes=state.incomes.filter(x=>!ids.has(x.id)); };
-const prSetRow=(row,it)=>{ row.date=it.date; row.item=it.item; row.amount=it.amount; row.account=it.account; if(row.payrollLedgerId) row.payrollLedgerId=it.key; };
+const prSetRow=(row,it)=>{ row.date=it.date; row.item=it.item; row.amount=it.amount; row.account=it.account; if(row.payrollLedgerId) row.payrollLedgerId=it.key; if(it.kind==='bill'&&!row.partnerAcct&&!!row.paidDirect!==!!it.direct) prSetDirect(row,it); };
 function prApplyPlan(p){
   p.mark.forEach(({row,it,snap,site})=>{ row.lk=snap; if(row.payrollLedgerId) row.payrollLedgerId=it.key; if(site&&siteOfRow(row)===site) row.lkSite=1; });
   p.upd.forEach(({row,it,snap,site})=>{
@@ -1881,13 +1884,13 @@ async function prFreshLink(){
   let p; try{ p=prBuildPlan(prDoc); }finally{ state.deletedIds=snap; }
   const work={expenses:state.expenses,incomes:state.incomes,siteMap:state.siteMap,siteMapAt:state.siteMapAt,prRevive:state.prRevive}; back(); // 還沒確定前，畫面和資料都不動
   const kd=k=>p.add.filter(x=>x.it.kind===k), un=Object.values(p.unmapped), g={};
-  old.forEach(x=>{ const k=state.incomes.includes(x)?'代收':x.payrollId?'案場成本':(x.partnerEarned?'發包款':'代支出'); (g[k]=g[k]||[]).push(x); });
+  old.forEach(x=>{ const k=state.incomes.includes(x)?'代收':x.payrollId?'案場成本':(x.partnerEarned||x.paidDirect?'發包款':'代支出'); (g[k]=g[k]||[]).push(x); });
   if(!confirm(`清掉舊的，重新連動？\n\n【會刪掉】以前從 PAYROLL 帶進來的 ${old.length} 筆：\n${Object.keys(g).map(k=>`・${k} ${g[k].length} 筆 ${money(S(g[k]))}`).join('\n')||'・沒有'}\n\n【重新連進來】\n・案場成本 ${kd('cost').length} 筆 ${money(S(kd('cost')))}\n・發包款（請款單） ${kd('bill').length} 筆 ${money(S(kd('bill')))}\n・代支出 ${kd('park').length} 筆 ${money(S(kd('park')))}\n・還要你選案場的：${un.length} 個案場 ${money(un.reduce((s,u)=>s+u.sum,0))}\n・要你確認的其他進帳：${(p.other||[]).length} 筆 ${money(S(p.other||[]))}\n\n你自己手動記的完全不動。${dupText(prMaybeDup(p.add))}\n\n按「確定」會先下載一份備份，再開始。`)) return;
   let rev=work.prRevive;
   if(p.ignored.length&&confirm(`另外有 ${p.ignored.length} 筆（${money(S(p.ignored))}）是以前按過忽略、刪掉或清除的。\n\n・「確定」＝也一起連進來，兩邊才會一致\n・「取消」＝維持不要（例如你在這裡已經自己記過了）`)) rev=[...new Set([...rev,...p.ignored.map(x=>x.base)])];
   if(!await freshBackup('品佑帳本')){ alert('備份沒有存成功，所以沒有動任何資料。\n\n請到設定頁按「匯出備份」，再截圖給我。'); return; }
   const now=state; if(now.expenses!==before.expenses||now.incomes!==before.incomes){ alert('剛剛資料有更新，請再按一次。'); return; }
-  const keep={}; old.forEach(x=>{ if(!x.partnerEarned) keep[x.payrollId?'c'+x.payrollId:'l'+x.payrollLedgerId]=x; });
+  const keep={}; old.forEach(x=>{ if(!x.partnerEarned&&!x.paidDirect) keep[x.payrollId?'c'+x.payrollId:'l'+x.payrollLedgerId]=x; });
   Object.assign(state,work,{prRevive:rev,prAuto:true,prAutoAt:Date.now()}); prFound=null; save();
   prRunLink();
   let c=0; prOldRows().forEach(x=>{ const o=keep[x.payrollId?'c'+x.payrollId:'l'+x.payrollLedgerId]; if(!o) return; ['method','account'].forEach(k=>{ if(o[k]&&o[k]!==x[k]){ x[k]=o[k]; c++; } }); }); if(c) save(true); // 你補過的付款方式、帳號留著
@@ -1907,7 +1910,7 @@ function prLinkCardHtml(){
   const btn='<button class="act" id="lk-now">立即核對</button>';
   if(!prAutoOn()) return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🔗 跟 PAYROLL 連動（未開啟）</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${prOldRows().length?'<button class="btn" id="lk-fresh">清掉舊的，重新連動…</button><button class="act" id="lk-on">保留舊的，開啟連動…</button>':'<button class="btn" id="lk-on">開啟連動…</button>'}</div></div><p class="sub" style="margin:6px 0 0">開啟後，PAYROLL 的案場成本、品佑代支出、已收款的請款單會自動變成這裡的支出，那邊改金額、刪除或取消收款，這裡也跟著變。開啟前會先告訴你會新增幾筆。</p></div>`;
   const p=prPlan||{review:[],unmapped:{},old:{}}, un=Object.values(p.unmapped), old=Object.entries(p.old);
-  const opts=`<option value="">選案場…</option><option value="-">不用連</option><option value="__held__">他們做外面的（只記代收）</option>`+(state.projects||[]).map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
+  const opts=`<option value="">選案場…</option><option value="-">不用連（不是品佑付的）</option><option value="__held__">他們做外面的（只記代收）</option>`+(state.projects||[]).map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
   return `<div class="card" style="border-left:3px solid #2563eb"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🔗 跟 PAYROLL 連動（已開啟） <span class="sub" style="font-weight:400">${esc(prLinkMsg)}</span></h2><div style="display:flex;gap:8px">${btn}<button class="act" id="lk-fresh">清掉重連…</button><button class="act" id="lk-off">關閉連動</button></div></div>
     ${un.length?`<div style="font-size:13px;font-weight:700;margin:10px 0 4px">這 ${un.length} 個 PAYROLL 案場還沒配對（選一次就好）</div>${un.map(u=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(u.name)}</b>　<span class="sub">${u.n} 筆・${money(u.sum)}</span></span><select data-lkmap="${esc(u.sid+'|'+u.name)}" style="max-width:230px">${opts}</select></div>`).join('')}`:''}
     ${old.length?`<div style="font-size:13px;font-weight:700;margin:12px 0 4px">以前整筆帶過發包款的案場</div><p class="sub" style="margin:0 0 4px">換成一張一張對應請款單，之後才會自動更新。沒換之前，這個案場的請款不會連過來，免得重複。</p>${old.map(([k,o])=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><span><b>${esc(k)}</b><br>以前帶的 ${o.rows.length} 筆 ${money(o.sum)}　→　PAYROLL 已收款 ${o.bills} 張 ${money(o.billSum)}</span>${o.bills?`<button class="act on" data-lkold="${esc(k)}">換成一張一張</button>`:'<span class="sub">PAYROLL 目前沒有已收款的單</span>'}</div>`).join('')}`:''}
