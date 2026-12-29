@@ -546,6 +546,19 @@
   .top>div{min-width:0} #cloud-refresh,#cloud-diag{white-space:nowrap;flex-shrink:0}
   #cloud-status{max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   @media(max-width:600px){ .top{gap:8px;padding-left:12px!important;padding-right:12px!important} .top>div{gap:6px!important} #cloud-status{max-width:20vw;font-size:10px!important} #app-version{font-size:9px!important} #cloud-refresh,#cloud-diag{padding:4px 8px!important;font-size:11px!important} }
+  /* 員工／案場名單：手機改成一人兩行，按鈕不會跑到畫面外 */
+  @media (max-width:640px){
+    table.mlist, table.mlist tbody { display:block; width:100%; min-width:0; }
+    table.mlist thead { display:none; }
+    table.mlist tr { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; padding:10px 0; border-bottom:1px solid var(--line); }
+    table.mlist tr td { display:block; border:0 !important; padding:0 !important; background:none; white-space:nowrap; }
+    table.mlist tr td:first-child { flex:1 1 100%; font-weight:600; white-space:normal; }
+    table.mlist tr td[colspan] { flex:1 1 100%; min-width:0; font-weight:400; white-space:normal; }
+    table.mlist.emp tr td.num { flex:0 0 auto; margin-left:auto; }
+    table.mlist.emp tr td.num::before { content:'日薪 '; color:var(--muted); font-size:12px; }
+    table.mlist.emp tr td:first-child { flex:1 1 55%; }
+    table.mlist .act { white-space:nowrap; padding-left:9px; padding-right:9px; }
+  }
 </style>
 </head>
 <body>
@@ -588,7 +601,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29y-empfold';
+const APP_VERSION = 'v2026.12.29z-emplist';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], quotes:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', fundA:'', fundB:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -3529,7 +3542,7 @@ function viewManage(){
   const offEmps=state.employees.filter(e=>!e.active);
   const empRows=state.employees.filter(e=>e.active).map(empRowFor).join('');
   // 停用（離職）的員工收在下面，預設收起來；點過會記得開或關
-  const offEmpTable=offEmps.length?`<details data-offemps ${formOpen.offEmps?'open':''} style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;padding:8px 0;color:var(--muted)">已停用員工（${offEmps.length}）</summary><div class="scroll"><table style="color:var(--muted)"><tbody>${offEmps.map(empRowFor).join('')}</tbody></table></div></details>`:'';
+  const offEmpTable=offEmps.length?`<details data-offemps ${formOpen.offEmps?'open':''} style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;padding:8px 0;color:var(--muted)">已停用員工（${offEmps.length}）</summary><div class="scroll"><table class="mlist emp" style="color:var(--muted)"><tbody>${offEmps.map(empRowFor).join('')}</tbody></table></div></details>`:'';
   const siteRowFor=(s)=>{
     const hasRecords=state.attendance.some(r=>r.siteId===s.id);
     const delBtn=hasRecords?'<span class="act muted" title="已有出工紀錄，無法刪除">🔒</span>':`<button class="act danger" data-delsite="${s.id}">刪</button>`;
@@ -3576,7 +3589,7 @@ function viewManage(){
   const activeSitesList=state.sites.filter(s=>s.active!==false&&!s.parentSiteId);
   const pausedSitesList=state.sites.filter(s=>s.active===false&&!s.parentSiteId);
   const siteRows=activeSitesList.map(siteRowFor).join('');
-  const pausedSiteTable=pausedSitesList.length?`<details ${detailAttrs('manage-paused-sites')} style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;padding:8px 0">已暫停案場（${pausedSitesList.length}）</summary><table><tbody>${pausedSitesList.map(siteRowFor).join('')}</tbody></table></details>`:'';
+  const pausedSiteTable=pausedSitesList.length?`<details ${detailAttrs('manage-paused-sites')} style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;padding:8px 0">已暫停案場（${pausedSitesList.length}）</summary><table class="mlist"><tbody>${pausedSitesList.map(siteRowFor).join('')}</tbody></table></details>`:'';
   return `
   <div class="card">
     <div style="font-size:14px;font-weight:600;margin-bottom:4px">員工</div>
@@ -3586,7 +3599,7 @@ function viewManage(){
       <div class="field"><label>日薪</label><input id="e-daily" type="number" min="0" step="100" value="3000" style="width:120px"></div>
       <button class="btn" id="e-add">＋ 新增員工</button>
     </div>
-    ${state.employees.length===0?'<div class="empty">尚無員工。</div>':`${empRows?`<table><thead><tr><th>姓名</th><th class="num">目前日薪</th><th></th><th></th><th></th><th></th><th></th></tr></thead><tbody>${empRows}</tbody></table>`:'<div class="empty">目前沒有在職員工。</div>'}${offEmpTable}`}
+    ${state.employees.length===0?'<div class="empty">尚無員工。</div>':`${empRows?`<table class="mlist emp"><thead><tr><th>姓名</th><th class="num">目前日薪</th><th></th><th></th><th></th><th></th><th></th></tr></thead><tbody>${empRows}</tbody></table>`:'<div class="empty">目前沒有在職員工。</div>'}${offEmpTable}`}
   </div>
   <div class="card">
     <div style="font-size:14px;font-weight:600;margin-bottom:4px">案場</div>
@@ -3604,7 +3617,7 @@ function viewManage(){
       <div class="field" id="s-mgr-wrap" style="display:none"><label>管理人(你們)佔 %</label><input type="number" id="s-mgrpct" min="0" max="100" step="5" value="50" style="width:120px"></div>
       <button class="btn" id="s-add">＋ 新增案場</button>
     </div>
-    ${state.sites.length===0?'<div class="empty">尚無案場。</div>':`${activeSitesList.length?`<table><thead><tr><th>名稱</th><th></th><th></th><th></th></tr></thead><tbody>${siteRows}</tbody></table>`:'<div class="empty">沒有啟用中的案場。</div>'}${pausedSiteTable}`}
+    ${state.sites.length===0?'<div class="empty">尚無案場。</div>':`${activeSitesList.length?`<table class="mlist"><thead><tr><th>名稱</th><th></th><th></th><th></th></tr></thead><tbody>${siteRows}</tbody></table>`:'<div class="empty">沒有啟用中的案場。</div>'}${pausedSiteTable}`}
     ${dataListHtml('client-memory-list', knownClients())}
     ${dataListHtml('company-memory-list', knownCompanies())}
   </div>
