@@ -528,7 +528,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29b-link';
+const APP_VERSION = 'v2026.12.29c-space';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -1669,8 +1669,11 @@ function pyAddCost(f){
   state.costs.push({id:f.cid, siteId:f.siteId, date:e.date||'', item:String(e.item||'品佑支出'), amount:Number(e.amount)||0, payer, note, pinyouId:e.id});
 }
 // 檢查本機救援快照（合併雲端前自動留存的 pm_lost_local_v1）
-function rescueFromLocalSnapshot(){
+async function rescueFromLocalSnapshot(){
   let raw=null; try{ raw=localStorage.getItem('pm_lost_local_v1'); }catch(e){}
+  if(!raw){ try{ // 空間不足時被搬到大容量區的，拿最近一份
+    const db=await _archiveDb(), st=db.transaction('kv').objectStore('kv'), get=q=>new Promise((ok,no)=>{ q.onsuccess=()=>ok(q.result); q.onerror=()=>no(q.error); });
+    const k=(await get(st.getAllKeys())).filter(x=>/^pm_lost_local_v1_/.test(x)).sort().pop(); if(k) raw=(await get(st.get(k))).data; db.close(); }catch(e){} }
   if(!raw){ alert('這台裝置沒有本機救援快照。'); return; }
   let d=null; try{ d=JSON.parse(raw); }catch(e){ alert('本機救援快照損壞，無法讀取。'); return; }
   const when=d.savedAt?new Date(d.savedAt).toLocaleString():'（時間不明）';
@@ -2033,25 +2036,48 @@ function resumeSync(){
 }
 window.addEventListener('online',()=>{ if(hasUnsynced()) resumeSync(); });
 let storageWarningShown=false;
+// 本機空間（所有系統共用約 5MB）滿了：把每日舊快照、救援備份搬到容量大很多的 IndexedDB，不是刪掉。
+// 每個系統最新的一份快照留在原處；搬好確認寫入成功才移除原本的。
+let _freeing=null;
+function _archiveDb(){ return new Promise((ok,no)=>{ const r=indexedDB.open('pm_archive',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); r.onblocked=()=>no(new Error('blocked')); }); }
+function freeLocalSpace(){
+  if(_freeing) return _freeing;
+  _freeing=(async()=>{
+    const by={}, move=[];
+    for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i), m=/^(pinyou|pmnew|pm2)_snap_/.exec(k||''); if(m) (by[m[1]]=by[m[1]]||[]).push(k); else if(k==='pm_lost_local_v1') move.push(k); }
+    Object.values(by).forEach(a=>{ a.sort(); a.pop(); move.push(...a); });
+    if(!move.length) return 0;
+    const db=await _archiveDb(), vals=move.map(k=>[k,localStorage.getItem(k)]);
+    await new Promise((ok,no)=>{ const t=db.transaction('kv','readwrite'), s=t.objectStore('kv');
+      vals.forEach(([k,v])=>s.put({at:Date.now(),data:v},k==='pm_lost_local_v1'?k+'_'+Date.now():k));
+      const c=s.openCursor(); c.onsuccess=()=>{ const x=c.result; if(!x) return; if(Date.now()-(x.value&&x.value.at||0)>60*86400000) x.delete(); x.continue(); }; // 搬過去滿 60 天才清
+      t.oncomplete=ok; t.onerror=t.onabort=()=>no(t.error); });
+    db.close(); let n=0;
+    vals.forEach(([k,v])=>{ if(localStorage.getItem(k)===v){ n+=v.length; localStorage.removeItem(k); } });
+    return n;
+  })().catch(()=>0).finally(()=>{ _freeing=null; });
+  return _freeing;
+}
+function _storageWarn(status,msg){ setCloud(status); if(!storageWarningShown){ storageWarningShown=true; setTimeout(()=>alert(msg),0); } }
 function persistMainLocal(payload, markDirty=true){
   try{
     if(markDirty) localStorage.setItem(LS_DIRTY,'1');
     localStorage.setItem(LS,payload);
     return true;
   }catch(e){
-    setCloud('本機儲存空間不足，請保持網路並匯出備份');
-    if(!storageWarningShown){
-      storageWarningShown=true;
-      setTimeout(()=>alert('本機儲存空間不足，這次資料可能只能暫時留在畫面。請保持網路、確認顯示「已同步」，並盡快匯出備份。'),0);
-    }
+    // 騰出空間後存「當下最新」的資料；還是不行才提醒
+    freeLocalSpace().then(()=>{ try{ localStorage.setItem(LS,JSON.stringify(packData())); }
+      catch(e2){ _storageWarn('本機儲存空間不足，請保持網路並匯出備份','這台裝置的瀏覽器空間滿了，資料改以雲端為準。請確認右上角顯示「已同步」再關閉，並匯出備份。'); } });
     return false;
   }
 }
+const _auxLatest={};
 function persistAuxLocal(key,payload){
+  _auxLatest[key]=payload;
   try{ localStorage.setItem(key,payload); return true; }
   catch(e){
-    setCloud('本機儲存空間不足，附件可能無法保留');
-    if(!storageWarningShown){ storageWarningShown=true; setTimeout(()=>alert('本機儲存空間不足，照片或簽名可能無法保留。請先確認雲端同步並匯出備份。'),0); }
+    freeLocalSpace().then(()=>{ try{ localStorage.setItem(key,_auxLatest[key]); }
+      catch(e2){ _storageWarn('本機儲存空間不足，附件可能無法保留','本機儲存空間不足，照片或簽名可能無法保留。請先確認雲端同步並匯出備份。'); } });
     return false;
   }
 }
@@ -2119,6 +2145,10 @@ function flushCloudOnExit(){
   const payload=JSON.stringify(packData());
   persistMainLocal(payload,true);
 }
+function localUsageText(){
+  try{ const a=[]; let n=0; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i), v=(localStorage.getItem(k)||'').length+k.length; n+=v; a.push([k,v]); }
+    a.sort((x,y)=>y[1]-x[1]); return `這台空間 ${(n/1048576).toFixed(1)}/5MB（${a.slice(0,3).map(x=>x[0]+' '+(x[1]/1048576).toFixed(1)).join('、')}）`; }catch(e){ return ''; }
+}
 async function diagCloud(){
   setCloud('診斷中…');
   const vEl=document.getElementById('app-version'); if(vEl){ vEl.textContent=APP_VERSION; vEl.style.display=''; }
@@ -2129,7 +2159,7 @@ async function diagCloud(){
     if(!j||!j.ok||!j.data){ setCloud(`✓ 連線正常(${ms}ms)，雲端尚無資料`); return; }
     const cd=JSON.parse(j.data);
     const when=cd.savedAt?new Date(cd.savedAt).toLocaleString():'?';
-    setCloud(`✓ 雲端連線正常(${ms}ms)｜雲端存檔:${when}｜計量${(cd.measurements||[]).length}筆｜容量 ${cloudKB}/880KB`);
+    setCloud(`✓ 雲端連線正常(${ms}ms)｜雲端存檔:${when}｜計量${(cd.measurements||[]).length}筆｜雲端容量 ${cloudKB}/880KB｜${localUsageText()}`);
   }catch(e){ setCloud('診斷失敗：'+String(e&&e.message||e).slice(0,70)); }
 }
 function setCloud(s){ cloudStatus=s; const el=document.getElementById('cloud-status'); if(el) el.textContent=s; }
