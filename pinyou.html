@@ -114,7 +114,7 @@
 <nav id="nav"></nav>
 <main id="app"></main>
 <script>
-const APP_VERSION = 'vP2026.12.29k-bigbox'; // 版本號顯示在頁首，方便確認拿到新版
+const APP_VERSION = 'vP2026.12.30a-finddoc'; // 版本號顯示在頁首，方便確認拿到新版
 const LS='pinyou_data_v1';
 // ── 雲端端對端加密（與 payroll／簡化版共用同一組密碼與鑰匙；同網域共用 localStorage，解鎖一次三系統都通）──
 const E2E_SALT='PMENC1|dz-gx-py|2026';
@@ -966,6 +966,43 @@ function saveDocDraft(){
   const savedId=d.id; docDraft=null; save();
   return savedId;
 }
+// ── 找回不見的單據：翻這台的每日快照、大容量區備份、（可選）備份檔，只列出「備份有、現在沒有」的單 ──
+let docFind=null; // {type,rows:[{d,src,at,del}],srcs:[]}
+async function findLostDocs(type,file){
+  const key=DOC_META[type].arr, srcs=[], add=(raw,name)=>{ try{ const d=typeof raw==='string'?JSON.parse(raw):raw; if(d&&Array.isArray(d[key])) srcs.push({name,at:Number(d.savedAt)||0,list:d[key].filter(x=>x&&x.id!=null)}); }catch(e){} };
+  try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.indexOf('pinyou_snap_')===0) add(localStorage.getItem(k),'每日快照 '+k.slice(12)); } }catch(e){}
+  try{ const db=await _archiveDb(), st=db.transaction('kv').objectStore('kv'), get=q=>new Promise((y,n)=>{ q.onsuccess=()=>y(q.result); q.onerror=()=>n(q.error); });
+    const [ks,vs]=await Promise.all([get(st.getAllKeys()),get(st.getAll())]); db.close();
+    ks.forEach((k,n)=>{ if(/^(fresh_品佑帳本|pinyou_snap_)/.test(k)||k==='main_'+LS) add(vs[n]&&vs[n].data,/^pinyou_snap_/.test(k)?'每日快照 '+k.slice(12):'瀏覽器備份'); }); }catch(e){}
+  if(file) add(file.text,'備份檔 '+file.name);
+  const have=new Set((state[key]||[]).map(x=>x.id)), del=new Set(state.deletedIds||[]), m=new Map();
+  srcs.sort((a,b)=>b.at-a.at).forEach(s=>s.list.forEach(d=>{ if(!have.has(d.id)&&!m.has(d.id)) m.set(d.id,{d,src:s.name,at:s.at,del:del.has(d.id)}); }));
+  docFind={type,rows:[...m.values()].sort((a,b)=>String(b.d.date||'').localeCompare(String(a.d.date||''))),srcs:srcs.map(s=>`${s.name}（${s.at?new Date(s.at).toLocaleString():'時間不明'}）：${s.list.length} 張`)};
+  render();
+}
+async function restoreLostDocs(ids){
+  const f=docFind; if(!f) return; const key=DOC_META[f.type].arr, label=DOC_META[f.type].label, want=new Set(ids), have=new Set((state[key]||[]).map(x=>x.id));
+  const rows=f.rows.filter(r=>want.has(r.d.id)&&!have.has(r.d.id)); if(!rows.length){ alert('請先勾選要放回來的'+label+'。'); return; }
+  if(!confirm(`把這 ${rows.length} 張${label}放回來？\n\n只會加回這幾張，其他資料都不會動。`)) return;
+  if(!await freshBackup('品佑帳本_找回前')){ alert('備份沒有存成功，所以沒有動任何資料。請截圖給我。'); return; }
+  const back=rows.map(r=>{ const d={...r.d}; delete d.updatedAt; return d; }), bi=back.map(d=>d.id), rd=state.reDel||{};
+  state[key]=(state[key]||[]).concat(back);
+  // 標成「救回」，其他裝置同步時才不會又刪掉；之前救回又親手刪的不要跟著復活
+  state.resurrected={ids:[...new Set([...((state.resurrected&&state.resurrected.ids)||[]).filter(id=>!rd[id]),...bi])],at:Date.now()};
+  const bs=new Set(bi); state.deletedIds=(state.deletedIds||[]).filter(x=>!bs.has(x));
+  docFind=null; save(); alert(`已放回 ${back.length} 張${label}。\n\n請等右上角顯示「已同步」再關掉。`);
+}
+function docFindHtml(type){
+  const label=DOC_META[type].label, f=docFind&&docFind.type===type?docFind:null;
+  if(!f) return '';
+  return `<div class="card" style="border-left:3px solid #d97706"><h2 style="margin:0 0 6px">找回不見的${label}</h2>
+    ${f.rows.length?`<p class="sub" style="margin:0 0 8px">備份裡有、現在沒有的共 <b>${f.rows.length}</b> 張。勾選要放回來的，再按下面的按鈕。</p>
+      ${f.rows.map(r=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);cursor:pointer"><input type="checkbox" data-lost="${esc(r.d.id)}" checked style="width:20px;height:20px;min-width:20px;margin-top:2px"><span style="flex:1"><b>${esc(r.d.no||'')}</b>　${esc(r.d.date||'')}　<b>${money(docCalc(r.d).total)}</b><br><span class="sub" style="margin:0">${[r.d.client,r.d.site].filter(Boolean).map(esc).join('・')}　${r.del?'有刪除紀錄':'沒有刪除紀錄'}　來源：${esc(r.src)}</span></span></label>`).join('')}
+      <button class="btn" id="lost-ok" style="margin-top:10px">把勾選的放回來</button>`
+      :`<p class="sub" style="margin:0 0 8px">這台裝置的備份裡，沒有找到不見的${label}。請換平常開單的那台裝置再試，或按「選備份檔」。</p>`}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><label class="act" style="display:inline-flex;align-items:center;cursor:pointer">選備份檔…<input id="lost-file" type="file" accept=".json,application/json" style="display:none"></label><button class="act" id="lost-close">關閉</button></div>
+    <p class="sub" style="margin:10px 0 0">現在有 ${(state[DOC_META[type].arr]||[]).length} 張。雲端：${esc(cloudStatus||'—')}。找過 ${f.srcs.length} 份備份${f.srcs.length?'：<br>'+f.srcs.map(esc).join('<br>'):'。'}</p></div>`;
+}
 function viewDoc(type){
   const m=DOC_META[type], arr=state[m.arr]||[];
   const clientList=state.companies.map(c=>`<option value="${esc(c.name)}">`).join('');
@@ -1018,11 +1055,11 @@ function viewDoc(type){
       <td class="num" style="white-space:nowrap">${settleCell}<button class="act" data-doc-print="${d.id}" style="color:var(--accent)">列印/PDF</button> <button class="act" data-doc-copy="${d.id}">複製</button> <button class="act" data-doc-edit="${d.id}">改</button> <button class="act danger" data-doc-del="${d.id}">刪</button></td></tr>`;
   }).join('');
   const listCard=`<div class="card">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><h2 style="margin:0">${m.label}（${arr.length}）</h2>${docDraft&&docDraft.type===type?'':`<button class="btn" id="d-new">＋ 開新${m.label}</button>`}</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><h2 style="margin:0">${m.label}（${arr.length}）</h2>${docDraft&&docDraft.type===type?'':`<button class="btn" id="d-new">＋ 開新${m.label}</button>`}<button class="act" id="lost-find" data-t="${type}" style="margin-left:auto">找回不見的</button></div>
     ${arr.length===0?`<div class="empty">尚無${m.label}。</div>`:`<div class="scroll"><table><thead><tr><th>單號</th><th>日期</th><th>客戶</th><th>案場</th><th class="num">總計</th><th></th></tr></thead><tbody>${listRows}</tbody></table></div>`}
   </div>`;
   const itemList2=itemNames().map(s=>`<option value="${esc(s)}">`).join('');
-  return editor+listCard+`<datalist id="dl-clients">${clientList}</datalist><datalist id="dl-psites">${siteList}</datalist><datalist id="dl-items2">${itemList2}</datalist>`;
+  return docFindHtml(type)+editor+listCard+`<datalist id="dl-clients">${clientList}</datalist><datalist id="dl-psites">${siteList}</datalist><datalist id="dl-items2">${itemList2}</datalist>`;
 }
 function bankInfoHtml(c){
   const bank=[c.bankName,c.bankBranch].filter(Boolean).join(' ');
@@ -1395,6 +1432,11 @@ function bind(){
   on('myco-save','onclick',()=>{ state.myCompanies.forEach((c,i)=>{ const g=id=>document.getElementById(id+i); if(g('mc-name')) c.name=g('mc-name').value.trim(); if(g('mc-tax')) c.taxId=g('mc-tax').value.trim(); if(g('mc-addr')) c.addr=g('mc-addr').value.trim(); if(g('mc-tel')) c.tel=g('mc-tel').value.trim(); if(g('mc-bankname')) c.bankName=g('mc-bankname').value.trim(); if(g('mc-bankbranch')) c.bankBranch=g('mc-bankbranch').value.trim(); if(g('mc-bankacctname')) c.bankAcctName=g('mc-bankacctname').value.trim(); if(g('mc-bankacctno')) c.bankAcctNo=g('mc-bankacctno').value.trim(); }); save(); alert('公司資料已儲存'); });
   on('myco-add','onclick',()=>{ state.myCompanies.push({id:uid(),name:'新公司',taxId:'',addr:'',tel:'',bank:''}); save(); });
   document.querySelectorAll('[data-myco-del]').forEach(b=>b.onclick=()=>{ if(state.myCompanies.length<=1){ alert('至少保留一家公司'); return; } if(confirm('刪除這家公司？')){ state.myCompanies=state.myCompanies.filter(x=>x.id!==b.dataset.mycoDel); save(); } });
+  { const g=i=>document.getElementById(i);
+    if(g('lost-find')) g('lost-find').onclick=e=>findLostDocs(e.currentTarget.dataset.t);
+    if(g('lost-close')) g('lost-close').onclick=()=>{ docFind=null; render(); };
+    if(g('lost-ok')) g('lost-ok').onclick=()=>restoreLostDocs([...document.querySelectorAll('[data-lost]:checked')].map(x=>x.dataset.lost));
+    if(g('lost-file')) g('lost-file').onchange=async e=>{ const f=e.target.files[0]; if(f) findLostDocs(docFind.type,{name:f.name,text:await f.text()}); }; }
   // 報價單 / 請款單
   on('d-new','onclick',()=>{ docDraft=newDraft(tab); render(); });
   on('d-addline','onclick',()=>{ readDocDraftFromForm(); docDraft.lines.push({item:'',unit:'式',qty:1,rooms:1,price:0,priceExpr:'',remark:''}); render(); });
