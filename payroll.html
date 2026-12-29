@@ -588,7 +588,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29x-company';
+const APP_VERSION = 'v2026.12.29y-empfold';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], quotes:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', fundA:'', fundB:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -2605,11 +2605,11 @@ function bindDoing(){
 function viewWorklog(){
   if(wlFrom===null){ const d=defaultPayRange(); wlFrom=d.from; wlTo=d.to; }
   const has=new Set(state.attendance.map(r=>r.empId)), emps=state.employees.filter(e=>e.active||has.has(e.id)); if(!emps.length) return '<div class="card"><div class="empty">還沒有員工。</div></div>';
-  if(!emps.some(e=>e.id===wlEmp)) wlEmp=(emps.find(e=>e.id===entryEmp)||emps[0]).id;
+  if(!emps.some(e=>e.id===wlEmp)) wlEmp=(emps.find(e=>e.id===entryEmp)||emps.find(e=>e.active)||emps[0]).id;
   const l=state.attendance.filter(r=>r.empId===wlEmp&&(!wlFrom||r.date>=wlFrom)&&(!wlTo||r.date<=wlTo)).sort((a,b)=>b.date.localeCompare(a.date)||siteName(a.siteId).localeCompare(siteName(b.siteId))), w=l.filter(r=>!r.kind||r.kind==='work'), by={};
   w.forEach(r=>{ by[r.siteId]=(by[r.siteId]||0)+(Number(r.hours)||0); }); const none=w.filter(r=>!r.doing).length, WD='日一二三四五六';
   return `<div class="card"><p class="sub">看一位師傅每天在哪裡做了什麼。內容在「登記出工」時填，沒填的可以直接在下面補。只給你們自己看，不會印在薪資單上。</p>
-    <div class="row"><div class="field"><label>師傅</label><select id="wl-emp">${emps.map(e=>`<option value="${e.id}" ${e.id===wlEmp?'selected':''}>${esc(e.name)}${e.active?'':'（停用）'}</option>`).join('')}</select></div>
+    <div class="row"><div class="field"><label>師傅</label><select id="wl-emp">${(()=>{ const op=l=>l.map(e=>`<option value="${e.id}" ${e.id===wlEmp?'selected':''}>${esc(e.name)}</option>`).join(''), off=emps.filter(e=>!e.active); return op(emps.filter(e=>e.active))+(off.length?`<optgroup label="已停用">${op(off)}</optgroup>`:''); })()}</select></div>
     <div class="field"><label>起</label><input type="date" id="wl-from" value="${esc(wlFrom||'')}"></div><div class="field"><label>訖</label><input type="date" id="wl-to" value="${esc(wlTo||'')}"></div>
     <button class="act" id="wl-all" style="border:1px solid var(--line2);border-radius:8px;padding:0 12px;height:36px">全部日期</button><button class="act" id="wl-cur" style="border:1px solid var(--line2);border-radius:8px;padding:0 12px;height:36px">這一期</button></div>
     ${w.length?`<p class="sub" style="margin:10px 0 0">共 <b>${gongStr(w.reduce((t,r)=>t+(Number(r.hours)||0),0))}</b>：${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([i,h])=>`${esc(siteName(i))} ${gongStr(h)}`).join('、')}${none?`　｜　還有 ${none} 筆沒填`:''}</p>`:''}</div>
@@ -3515,7 +3515,7 @@ function viewSites(){
 }
 
 function viewManage(){
-  const empRows=state.employees.map(e=>{
+  const empRowFor=e=>{
     const hasRecords=state.attendance.some(r=>r.empId===e.id);
     const delBtn=hasRecords?'<span class="act muted" title="已有出工紀錄，無法刪除">🔒</span>':`<button class="act danger" data-delemp="${e.id}">刪</button>`;
     const toggle=e.active?`<button class="act" data-toggle="${e.id}">停用</button>`:`<button class="act" data-toggle="${e.id}">復用</button>`;
@@ -3525,7 +3525,11 @@ function viewManage(){
       <td><button class="act" data-raise="${e.id}">調薪</button></td>
       <td><button class="act" data-partner="${e.id}">${e.partner?'取消股東':'設為股東'}</button></td>
       <td>${toggle}</td><td>${delBtn}</td></tr>`;
-  }).join('');
+  };
+  const offEmps=state.employees.filter(e=>!e.active);
+  const empRows=state.employees.filter(e=>e.active).map(empRowFor).join('');
+  // 停用（離職）的員工收在下面，預設收起來；點過會記得開或關
+  const offEmpTable=offEmps.length?`<details data-offemps ${formOpen.offEmps?'open':''} style="margin-top:10px"><summary style="cursor:pointer;font-weight:600;padding:8px 0;color:var(--muted)">已停用員工（${offEmps.length}）</summary><div class="scroll"><table style="color:var(--muted)"><tbody>${offEmps.map(empRowFor).join('')}</tbody></table></div></details>`:'';
   const siteRowFor=(s)=>{
     const hasRecords=state.attendance.some(r=>r.siteId===s.id);
     const delBtn=hasRecords?'<span class="act muted" title="已有出工紀錄，無法刪除">🔒</span>':`<button class="act danger" data-delsite="${s.id}">刪</button>`;
@@ -3582,7 +3586,7 @@ function viewManage(){
       <div class="field"><label>日薪</label><input id="e-daily" type="number" min="0" step="100" value="3000" style="width:120px"></div>
       <button class="btn" id="e-add">＋ 新增員工</button>
     </div>
-    ${state.employees.length===0?'<div class="empty">尚無員工。</div>':`<table><thead><tr><th>姓名</th><th class="num">目前日薪</th><th></th><th></th><th></th><th></th><th></th></tr></thead><tbody>${empRows}</tbody></table>`}
+    ${state.employees.length===0?'<div class="empty">尚無員工。</div>':`${empRows?`<table><thead><tr><th>姓名</th><th class="num">目前日薪</th><th></th><th></th><th></th><th></th><th></th></tr></thead><tbody>${empRows}</tbody></table>`:'<div class="empty">目前沒有在職員工。</div>'}${offEmpTable}`}
   </div>
   <div class="card">
     <div style="font-size:14px;font-weight:600;margin-bottom:4px">案場</div>
@@ -4050,6 +4054,7 @@ function bind(){
     };
     cell.querySelector('#raise-cancel').onclick=()=>render();
   });
+  document.querySelectorAll('[data-offemps]').forEach(d=>d.ontoggle=()=>{ formOpen.offEmps=d.open; });
   document.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>{ const e=state.employees.find(x=>x.id===b.dataset.toggle); if(e){ e.active=!e.active; saveData(); render(); } });
   document.querySelectorAll('[data-partner]').forEach(b=>b.onclick=()=>{ const e=state.employees.find(x=>x.id===b.dataset.partner); if(e){ e.partner=!e.partner; saveData(); render(); } });
   document.querySelectorAll('[data-delemp]').forEach(b=>b.onclick=()=>{
