@@ -476,7 +476,7 @@ function rememberDeletedPhoto(id,url){
   state.billingPhotoDeleted=state.billingPhotoDeleted||{};
   state.billingPhotoDeleted[id]=[...new Set([...(state.billingPhotoDeleted[id]||[]),url])];
 }
-const APP_VERSION = 'vB2026.12.29a-syncfix'; // 版本號顯示在右上角，方便確認拿到新版
+const APP_VERSION = 'vB2026.12.29b-dashnum'; // 版本號顯示在右上角，方便確認拿到新版
 // 本地時區的今天（yyyy-mm-dd）。toISOString 是 UTC，台灣早上 8 點前會差一天
 function localISODate(d=new Date()){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 // 單價可打算式（例：1200*1.1）
@@ -1301,7 +1301,7 @@ function viewDash(){
   const totalSiteCost=siteCostList.reduce((s,x)=>s+x.total,0);
   const parkBal=parkBalance();
 
-  const card=(goto,label,val,sub,accent)=>`<div class="metric" data-goto="${goto}" style="cursor:pointer${accent?';background:var(--accent);color:#fff':''}"><div class="l"${accent?' style="color:#fff;opacity:.85"':''}>${label}</div><div class="v" style="font-size:20px">${val}</div>${sub?`<div class="l"${accent?' style="color:#fff;opacity:.8"':''} style="margin-top:2px;font-weight:400">${sub}</div>`:''}</div>`;
+  const card=(goto,label,val,sub,accent)=>`<div class="metric" data-goto="${goto}" style="cursor:pointer${accent?';background:var(--accent);color:#fff':''}"><div class="l"${accent?' style="color:#fff;opacity:.85"':''}>${label}</div><div class="v" style="font-size:20px${accent?';background:none;-webkit-background-clip:border-box;background-clip:border-box;-webkit-text-fill-color:#fff;color:#fff':''}">${val}</div>${sub?`<div class="l"${accent?' style="color:#fff;opacity:.8"':''} style="margin-top:2px;font-weight:400">${sub}</div>`:''}</div>`;
   const costRows=siteCostList.filter(x=>x.total!==0).map(x=>`<tr><td>${esc(x.name)}</td><td class="num">${money(x.total)}</td></tr>`).join('');
 
   return (e2eOn()?`<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:13px">🔐 雲端加密開著。不想再輸入密碼，可以解除，按一次全部裝置都解除。</span><button class="act" id="e2e-off-dash" style="border:1px solid var(--line2);border-radius:8px;padding:0 14px;height:36px">解除加密…</button></div></div>`:'')+`
