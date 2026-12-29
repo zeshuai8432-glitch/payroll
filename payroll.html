@@ -205,30 +205,20 @@
     .photo-thumb { width: calc(33vw - 24px) !important; height: calc(25vw - 18px) !important; }
   }
 
-  /* ── 卡片入場動畫 ── */
-  @keyframes cardIn {
-    from { opacity: 0; transform: translateY(12px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
+  /* 卡片不做入場淡入：每次存檔、同步都會重畫，淡入會讓整頁一閃一閃 */
   /* ── 卡片 ── */
   .container { max-width: 1100px; margin: 0 auto; padding: 28px 32px 72px; }
   .card {
-    background: rgba(255,255,255,.92);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(255,255,255,.96);
     border: 1px solid rgba(255,255,255,.75);
     border-radius: 20px;
     padding: 26px 30px;
     margin-bottom: 22px;
     box-shadow: 0 2px 8px rgba(79,70,229,.06), 0 8px 28px rgba(79,70,229,.08);
     transition: box-shadow .28s cubic-bezier(.4,0,.2,1), transform .28s cubic-bezier(.34,1.4,.64,1);
-    will-change: transform;
-    animation: cardIn .28s cubic-bezier(.4,0,.2,1) both;
   }
   .card:hover {
     box-shadow: 0 4px 16px rgba(79,70,229,.11), 0 18px 48px rgba(79,70,229,.14);
-    transform: translateY(-3px);
   }
   .card:active { transform: translateY(-1px); transition-duration: .08s; }
 
@@ -281,9 +271,8 @@
     position: relative;
     overflow: hidden;
     transition: transform .22s cubic-bezier(.34,1.4,.64,1), box-shadow .22s;
-    animation: cardIn .3s cubic-bezier(.4,0,.2,1) both;
   }
-  .metric:hover { transform: translateY(-4px) scale(1.01); box-shadow: 0 8px 24px rgba(79,70,229,.14), 0 2px 6px rgba(79,70,229,.08); }
+  .metric:hover { box-shadow: 0 8px 24px rgba(79,70,229,.14), 0 2px 6px rgba(79,70,229,.08); }
   .metric::before {
     content: '';
     position: absolute;
@@ -528,7 +517,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29q-payout';
+const APP_VERSION = 'v2026.12.29r-noflash';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', fundA:'', fundB:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -2067,7 +2056,7 @@ function userIsTyping(){
 }
 function safeRender(){
   if(userIsTyping()){ deferredRender=true; return; }
-  render();
+  render(true);
 }
 document.addEventListener('focusout',()=>{
   if(!deferredRender) return;
@@ -2494,15 +2483,21 @@ function _focusRestore(sn){
     }
   }catch(e){}
 }
-function render(){
+let _lastBody='', _lastTabs='';
+// onlyIfChanged：背景同步完呼叫的，畫面內容沒變就不換掉，只重綁按鈕（資料物件可能已經換新）
+function render(onlyIfChanged){
   const _sx=window.scrollX,_sy=window.scrollY; // 重繪後還原捲動位置，避免畫面跳動
   const _fs=_focusSnap();
   deferredRender=false;   // 這次重繪已經涵蓋了，別再補一次（補的那次就是第二下閃動）
   try{ localStorage.setItem(LS_TAB, state.tab||'entry'); }catch(e){} // 記住目前分頁，重整後留在同一頁
-  document.getElementById('sidebar').innerHTML=tabsBar();
+  const _tabs=tabsBar();
   const body=document.getElementById('body');
   normalizeBillingTab(); normalizeSettleTab();
-  body.innerHTML = state.tab==='dash'?viewDash():state.tab==='search'?viewSearch():state.tab==='entry'?viewEntry():state.tab==='payroll'?viewPayroll():state.tab==='sites'?viewSites():state.tab==='loans'?viewLoans():state.tab==='tools'?viewTools():state.tab==='advances'?viewAdvances():state.tab==='deals'?viewSettleHub():state.tab==='billing'?viewBillingHub():state.tab==='meas'?viewMeasurements():state.tab==='yearincome'?viewYearIncome():viewManage();
+  const _html=state.tab==='dash'?viewDash():state.tab==='search'?viewSearch():state.tab==='entry'?viewEntry():state.tab==='payroll'?viewPayroll():state.tab==='sites'?viewSites():state.tab==='loans'?viewLoans():state.tab==='tools'?viewTools():state.tab==='advances'?viewAdvances():state.tab==='deals'?viewSettleHub():state.tab==='billing'?viewBillingHub():state.tab==='meas'?viewMeasurements():state.tab==='yearincome'?viewYearIncome():viewManage();
+  if(onlyIfChanged===true&&_html===_lastBody&&_tabs===_lastTabs&&body.firstChild){ bind(); return; }
+  _lastBody=_html; _lastTabs=_tabs;
+  document.getElementById('sidebar').innerHTML=_tabs;
+  body.innerHTML=_html;
   bind();
   window.scrollTo(_sx,_sy); // 還原捲動位置
   _focusRestore(_fs);
