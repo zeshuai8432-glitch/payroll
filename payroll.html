@@ -528,7 +528,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29j-bypinyou';
+const APP_VERSION = 'v2026.12.29k-srcfix';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -1623,13 +1623,15 @@ function pyBuildPlan(dd,revive){
     plan.add.push({e,it,snap,sid,id:linkFreeId(cid,del)});
   });
   // 我們手動也記過的同一筆：同案場、同金額，日期或項目也一樣 → 直接接到品佑那筆（不會變兩筆）；只有金額一樣的列出來問
-  const usedM=new Set(), free=x=>(state.costs||[]).filter(c=>c&&!c.pinyouId&&!usedM.has(c.id)&&c.siteId===x.sid&&Math.round(Number(c.amount)||0)===Math.round(x.it.amount)), strong=(c,x)=>(c.date||'')===x.it.date||String(c.item||'').trim()===x.it.item.trim();
+  // 品佑帳本裡有些是當初從這裡帶過去的（記著我們的編號）：那筆成本已經有對應，不能再拿去配別筆，也不算「品佑找不到」
+  const sent=new Set((dd.expenses||[]).filter(e=>e&&e.payrollId).map(e=>String(e.payrollId)));
+  const usedM=new Set(), free=x=>(state.costs||[]).filter(c=>c&&!c.pinyouId&&!usedM.has(c.id)&&!sent.has(String(c.id))&&c.siteId===x.sid&&Math.round(Number(c.amount)||0)===Math.round(x.it.amount)), strong=(c,x)=>(c.date||'')===x.it.date||String(c.item||'').trim()===x.it.item.trim();
   const cand=plan.add.filter(x=>x.it.amount&&state.pySiteMap['new:'+x.e.id]!=='1'), hit=new Set();
   cand.forEach(x=>{ const c=free(x).find(c=>pyManualPy(c)&&strong(c,x)); if(c){ usedM.add(c.id); hit.add(x); plan.adopt.push({c,x}); } });
   cand.forEach(x=>{ if(hit.has(x)) return; const l=free(x), c=l.find(c=>strong(c,x))||l[0]; if(c){ usedM.add(c.id); hit.add(x); plan.same.push({c,x}); } });
   plan.add=plan.add.filter(x=>!hit.has(x));
   // 品佑付的、我們手動記的，但品佑帳本對不到
-  plan.manual=(state.costs||[]).filter(c=>pyManualPy(c)&&!usedM.has(c.id)&&plan.sids.has(c.siteId));
+  plan.manual=(state.costs||[]).filter(c=>pyManualPy(c)&&!usedM.has(c.id)&&!sent.has(String(c.id))&&plan.sids.has(c.siteId));
   (state.costs||[]).forEach(c=>{ const k=c&&String(c.pinyouId||''); if(!k||c.lkOff||src.has(k)||!gone.has(k)) return; if(c.lk!==undefined) plan.rm.push(c); else plan.review.push({row:c,gone:true}); });
   return plan;
 }
