@@ -384,6 +384,8 @@
      頁首頁尾（網頁標題／網址／頁碼）就又跑出來 */
   @page { size: A4; margin: 0; }
   @page landscapePage { size: A4 landscape; margin: 0; }
+  #cloud-status{max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media(max-width:600px){.top{gap:8px;padding-left:12px!important;padding-right:12px!important} .top>div{gap:6px!important;min-width:0} #cloud-status{max-width:24vw} #cloud-status,#app-version{font-size:10px!important} #cloud-refresh{white-space:nowrap;font-size:11px!important;padding:5px 7px!important} header h1,.topbar h1,h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:15px}}
 </style>
 </head>
 <body>
@@ -601,7 +603,7 @@ function rememberDeletedPhoto(id,url){
   state.billingPhotoDeleted=state.billingPhotoDeleted||{};
   state.billingPhotoDeleted[id]=[...new Set([...(state.billingPhotoDeleted[id]||[]),url])];
 }
-const APP_VERSION='vN2026.12.29a-syncfix'; // 版本號顯示在右上角，方便確認拿到新版
+const APP_VERSION='vN2026.12.29b-batch'; // 版本號顯示在右上角，方便確認拿到新版
 // 本地時區的今天（yyyy-mm-dd）。toISOString 是 UTC，台灣早上 8 點前會差一天
 function localISODate(d=new Date()){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 // 單價可打算式（例：1200*1.1）
@@ -1101,6 +1103,7 @@ function scheduleRetry(){ if(retryTimer) return; const w=[10000,30000][retryN]||
 window.addEventListener('online',()=>{ if(localDirty||Object.keys(localSigPending).length) pushCloud(); });
 function saveData(){
   // 本機立即存（不怕當掉）
+  _loanShortCache=new Map();
   stampRecordChanges(); // 有變動的紀錄蓋時間戳，合併時「新的贏」
   recordDeletions(); // 偵測刪除，記入刪除記號，避免合併時被補回
   localDirty=true; saveSeq++;
@@ -1161,7 +1164,7 @@ function flushCloudOnExit(){
   if(!localDirty && Object.keys(localSigPending).length===0) return;
   persistMainLocal(JSON.stringify(packData()));
 }
-function setCloud(s){ cloudStatus=s; const el=document.getElementById('cloud-status'); if(el) el.textContent=s; }
+function setCloud(s){ cloudStatus=s; const el=document.getElementById('cloud-status'); if(el){ el.textContent=s; el.title=s; el.onclick=()=>{ if(/⚠|🔒|失敗/.test(cloudStatus)) alert(cloudStatus); }; } } // 手機放不下會省略，點一下看全文
 
 function computeRecords(records){
   const byKey={};
@@ -1198,6 +1201,7 @@ function tabsBar(){
     </div>`).join('');
 }
 function render(){
+  _loanShortCache=new Map();
   const _sx=window.scrollX,_sy=window.scrollY; // 重繪後還原捲動位置，避免畫面跳動
   try{ localStorage.setItem(LS_TAB, state.tab||'entry'); }catch(e){} // 記住目前分頁，重整後留在同一頁
   const openKeys=new Set();
@@ -1216,6 +1220,39 @@ function render(){
   window.scrollTo(_sx,_sy); // 還原捲動位置
 }
 
+// 一次登記多人：同一天、同一案場，勾人就好。草稿放這裡，同步重畫時不會不見
+let batchOpen=false, batchDraft={};
+const batchRow=id=>batchDraft[id]=batchDraft[id]||{on:false,h:'8',ot:'0',night:!!entryNight};
+function batchHtml(date,site,emps){
+  if(entryType!=='work'||!site||emps.length<2) return '';
+  const day={}; state.attendance.filter(r=>r.date===date).forEach(r=>{ (day[r.empId]=day[r.empId]||[]).push(r); });
+  const n=emps.filter(e=>batchRow(e.id).on).length;
+  return `<details id="batch-box" ${batchOpen?'open':''} style="margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px"><summary style="cursor:pointer;font-weight:600">👥 一次登記多人（${esc(siteName(site))}・${esc(date)}）</summary>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="act" id="batch-all" style="border:1px solid var(--line2);border-radius:8px;padding:0 12px;height:34px">全選還沒登記的</button><button class="act" id="batch-none" style="border:1px solid var(--line2);border-radius:8px;padding:0 12px;height:34px">全部取消</button></div>
+    ${emps.map(e=>{ const d=batchRow(e.id), l=day[e.id]||[], same=l.some(r=>r.siteId===site);
+      return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 0;border-bottom:1px solid var(--line)"><label style="display:flex;align-items:center;gap:8px;flex:1 1 160px;cursor:pointer"><input type="checkbox" data-bon="${e.id}" ${d.on?'checked':''} style="width:18px;height:18px"><span><b>${esc(e.name)}</b>${l.length?`<div style="font-size:11px;color:${same?'var(--danger)':'var(--muted)'}">今天已有：${l.map(r=>r.type==='請假'||r.type==='休假'?r.type:esc(siteName(r.siteId))+' '+r.hours+'h').join('、')}</div>`:''}</span></label>
+        <span style="display:flex;align-items:center;gap:10px;white-space:nowrap"><label style="font-size:12px">工時 <input type="number" inputmode="numeric" data-bh="${e.id}" value="${esc(d.h)}" min="0" max="24" step="1" style="width:58px;height:34px"></label><label style="font-size:12px">加班 <input type="number" inputmode="numeric" data-bot="${e.id}" value="${esc(d.ot)}" min="0" max="12" step="1" style="width:52px;height:34px"></label><label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" data-bn="${e.id}" ${d.night?'checked':''} style="width:17px;height:17px">外宿</label></span></div>`; }).join('')}
+    <button class="btn" id="batch-go" style="margin-top:12px">＋ 登記勾選的 <span id="batch-n">${n}</span> 人</button></details>`;
+}
+function bindBatch(){
+  const box=document.getElementById('batch-box'); if(!box) return; box.ontoggle=()=>{ batchOpen=box.open; };
+  const emps=state.employees.filter(e=>e.active), date=document.getElementById('f-date').value, site=document.getElementById('f-site').value;
+  const cnt=()=>{ document.getElementById('batch-n').textContent=emps.filter(e=>batchRow(e.id).on).length; };
+  const on=(k,f)=>document.querySelectorAll(`[data-${k}]`).forEach(x=>{ x.oninput=x.onchange=()=>{ f(batchRow(x.getAttribute('data-'+k)),x); cnt(); }; });
+  on('bon',(d,x)=>d.on=x.checked); on('bh',(d,x)=>{ d.h=x.value; }); on('bot',(d,x)=>{ d.ot=x.value; }); on('bn',(d,x)=>d.night=x.checked);
+  document.getElementById('batch-all').onclick=()=>{ emps.forEach(e=>batchRow(e.id).on=!state.attendance.some(r=>r.date===date&&r.empId===e.id)); render(); };
+  document.getElementById('batch-none').onclick=()=>{ emps.forEach(e=>batchRow(e.id).on=false); render(); };
+  document.getElementById('batch-go').onclick=()=>{
+    const pick=emps.filter(e=>batchRow(e.id).on).map(e=>({e,d:batchRow(e.id)})); if(!pick.length){ alert('請先勾選要登記的人。'); return; }
+    if(!date||!site){ alert('請先選日期和案場。'); return; }
+    const badOne=pick.find(({d})=>{ const h=Number(d.h), o=Number(d.ot||0); return d.h===''||!Number.isInteger(h)||!Number.isInteger(o)||h<0||o<0||h>24||h+o<=0; });
+    if(badOne){ alert(`${badOne.e.name} 的工時或加班不對，請輸入整數小時（例如 8）。`); return; }
+    const dup=pick.filter(({e})=>state.attendance.some(r=>r.date===date&&r.empId===e.id));
+    if(!confirm(`登記 ${pick.length} 人？\n\n${date}　${siteName(site)}\n${pick.map(({e,d})=>`・${e.name}　${d.h}h${Number(d.ot)?`＋加班 ${d.ot}h`:''}${d.night?'　外宿':''}`).join('\n')}${dup.length?`\n\n⚠ ${dup.map(x=>x.e.name).join('、')} 這天已經有紀錄了，確定還要再記一筆？`:''}`)) return;
+    pick.forEach(({e,d})=>state.attendance.push({id:uid(),date,empId:e.id,siteId:site,hours:Number(d.h),overtime:Number(d.ot||0),night:d.night,dailyRate:effectiveDaily(e,date)}));
+    entryDate=date; entrySite=site; batchDraft={}; saveData(); render();
+  };
+}
 function viewEntry(){
   const activeEmps=state.employees.filter(e=>e.active);
   const activeSites=state.sites.filter(s=>s.active!==false);
@@ -1312,7 +1349,8 @@ function viewEntry(){
       <button class="btn" id="f-allvac" style="background:var(--muted)">全員休假</button>
     </div>
     ${leaveWarning}
-    ${todayNote}`}
+    ${todayNote}
+    ${batchHtml(curDate,curSite,activeEmps)}`}
   </div>
   <div class="card">
     <div style="font-size:14px;font-weight:600;margin-bottom:8px">出工紀錄（依日期分組，點日期可收合）</div>
@@ -2265,6 +2303,7 @@ function bind(){
   const fEmp=document.getElementById('f-emp'); if(fEmp) fEmp.onchange=()=>{ entryEmp=fEmp.value; if(entryType==='請假') render(); };
   const fNight=document.getElementById('f-night'); if(fNight) fNight.onchange=()=>{ entryNight=fNight.checked; };
 
+  bindBatch();
   const add=document.getElementById('f-add');
   if(add) add.onclick=()=>{
     const date=document.getElementById('f-date').value;
@@ -2675,11 +2714,31 @@ function printSnapshot(id){
     <p class="sub">此為結算當時凍結的數字，之後修改出勤／調整項不會改變本存檔。</p>`;
   printHTML(mdOf(sp.to)+' 薪資總表存檔', inner, {landscape:true});
 }
+// 借支扣還：那期薪水不夠扣，沒扣到的留在餘額，不能當成已經還了。
+// 只管 2026-12-11 以後的計薪期，以前的餘額不會變。已結算存檔的期間，以存檔當時沒扣到的為準。
+const LOAN_SHORT_SINCE='2026-12-11';
+let _loanShortCache=new Map(), _loanShortKey='';
+function loanShort(loanId){
+  const mine=state.adjustments.filter(a=>a.loanId===loanId&&a.kind==='ded'&&String(a.date||'')>=LOAN_SHORT_SINCE); if(!mine.length) return 0;
+  const key=state.adjustments.length+'|'+state.attendance.length; if(key!==_loanShortKey){ _loanShortKey=key; _loanShortCache=new Map(); }
+  return mine.reduce((sum,a)=>{
+    const c=cycleContaining(new Date(a.date+'T00:00:00')), k=c.from+'|'+a.empId;
+    if(!_loanShortCache.has(k)){
+      const sp=(state.payrollSnapshots||[]).find(x=>x.from===c.from&&x.to===c.to), r=sp&&(sp.rows||[]).find(x=>x.empId===a.empId), out={};
+      let left=0;
+      if(r) left=Number(r.unpaidDed)||0;
+      else if(state.attendance.some(x=>x.empId===a.empId&&x.date>=c.from&&x.date<=c.to)) left=Number((buildPayroll(c.from,c.to)[a.empId]||{}).unpaidDed)||0;
+      state.adjustments.filter(x=>x.empId===a.empId&&x.kind==='ded'&&x.loanId&&x.date>=c.from&&x.date<=c.to).reverse().forEach(x=>{ const s=Math.min(left,Number(x.amount)||0); out[x.id]=s; left-=s; });
+      _loanShortCache.set(k,out);
+    }
+    return sum+(_loanShortCache.get(k)[a.id]||0);
+  },0);
+}
 function loanRepaid(loanId){
   const bySalary=state.adjustments.filter(a=>a.loanId===loanId && a.kind==='ded').reduce((s,a)=>s+(Number(a.amount)||0),0);
   const loan=state.loans.find(l=>l.id===loanId);
   const byCash=loan&&Array.isArray(loan.repayments)?loan.repayments.reduce((s,r)=>s+(Number(r.amount)||0),0):0; // 私下現金還款（不扣薪）
-  return bySalary+byCash;
+  return Math.max(0,bySalary-loanShort(loanId))+byCash;
 }
 function loanBalance(loan){ return Math.max(0, (Number(loan.amount)||0) - loanRepaid(loan.id)); }
 const RATE_BASE_DATE='1900-01-01'; // 第一次調薪時補一筆起始基準，否則查詢調薪前的日期會拿到現在的日薪
@@ -2727,7 +2786,7 @@ function viewLoans(){
       <td class="num">${money(l.amount)}</td>
       <td class="num">${money(repaid)}（${pct}%）</td>
       <td class="num" style="font-weight:600;color:${done?'var(--accent)':'var(--danger)'}">${done?'已還清':money(bal)}</td>
-      <td>${esc(l.note||'')}${repayDetail(l)}</td>
+      <td>${esc(l.note||'')}${loanShort(l.id)>=1?`<div style="font-size:11px;color:var(--danger)">有 ${money(loanShort(l.id))} 那期薪水不夠扣，留在餘額</div>`:''}${repayDetail(l)}</td>
       <td style="white-space:nowrap">${withCash?`<button class="act" data-loancash="${l.id}" style="color:var(--accent)">現金還款</button> `:''}<button class="act danger" data-delloan="${l.id}">刪</button></td>
     </tr>`;
   };

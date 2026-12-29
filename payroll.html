@@ -517,7 +517,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29r-noflash';
+const APP_VERSION = 'v2026.12.29s-loanshort';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', fundA:'', fundB:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -2193,6 +2193,7 @@ function persistAuxLocal(key,payload){
 }
 function saveData(kind){
   // 本機立即存；kind==='flag' 表示這次變更只有重點標記（衝突時可自動合併）
+  _loanShortCache=new Map();
   stampRecordChanges();
   saveSeq++; cloudLocked=false;
   recordDeletions(); // 偵測本次是否有刪除，記入刪除記號（避免合併時被補回）
@@ -2486,6 +2487,7 @@ function _focusRestore(sn){
 let _lastBody='', _lastTabs='';
 // onlyIfChanged：背景同步完呼叫的，畫面內容沒變就不換掉，只重綁按鈕（資料物件可能已經換新）
 function render(onlyIfChanged){
+  _loanShortCache=new Map();
   const _sx=window.scrollX,_sy=window.scrollY; // 重繪後還原捲動位置，避免畫面跳動
   const _fs=_focusSnap();
   deferredRender=false;   // 這次重繪已經涵蓋了，別再補一次（補的那次就是第二下閃動）
@@ -5805,7 +5807,7 @@ function snapshotPayroll(){
   const isPartner=id=>{ const e=state.employees.find(x=>x.id===id); return e&&e.partner; };
   const ids=Object.keys(byEmp).filter(id=>!isPartner(id));
   if(ids.length===0){ alert('本期沒有員工薪資資料，無法存檔。'); return; }
-  const rows=ids.map(id=>{ const e=byEmp[id]; return {empId:id, name:empName(id), days:e.days.size, hours:e.hours, gross:e.gross, addTotal:e.addTotal, dedTotal:e.dedTotal, loanDedTotal:e.loanDedTotal, otherDedTotal:e.otherDedTotal, net:e.net, companyWage:e.companyWage}; })
+  const rows=ids.map(id=>{ const e=byEmp[id]; return {empId:id, name:empName(id), days:e.days.size, hours:e.hours, gross:e.gross, addTotal:e.addTotal, dedTotal:e.dedTotal, loanDedTotal:e.loanDedTotal, otherDedTotal:e.otherDedTotal, unpaidDed:e.unpaidDed||0, net:e.net, companyWage:e.companyWage}; })
     .sort((a,b)=>b.net-a.net);
   const totals={ gross:rows.reduce((s,r)=>s+r.gross,0), add:rows.reduce((s,r)=>s+r.addTotal,0), ded:rows.reduce((s,r)=>s+r.dedTotal,0), net:rows.reduce((s,r)=>s+r.net,0), company:rows.reduce((s,r)=>s+r.companyWage,0) };
   const existing=(state.payrollSnapshots||[]).find(s=>s.from===from&&s.to===to);
@@ -6589,11 +6591,31 @@ function exportSitesPDF(){
 
 // ---- 借支 ----
 // 每筆借支已扣金額 = 所有「來源為此借支」的扣項調整加總
+// 借支扣還：那期薪水不夠扣，沒扣到的留在餘額，不能當成已經還了。
+// 只管 2026-12-11 以後的計薪期，以前的餘額不會變。已結算存檔的期間，以存檔當時沒扣到的為準。
+const LOAN_SHORT_SINCE='2026-12-11';
+let _loanShortCache=new Map(), _loanShortKey='';
+function loanShort(loanId){
+  const mine=state.adjustments.filter(a=>a.loanId===loanId&&a.kind==='ded'&&String(a.date||'')>=LOAN_SHORT_SINCE); if(!mine.length) return 0;
+  const key=state.adjustments.length+'|'+state.attendance.length; if(key!==_loanShortKey){ _loanShortKey=key; _loanShortCache=new Map(); }
+  return mine.reduce((sum,a)=>{
+    const c=cycleContaining(new Date(a.date+'T00:00:00')), k=c.from+'|'+a.empId;
+    if(!_loanShortCache.has(k)){
+      const sp=(state.payrollSnapshots||[]).find(x=>x.from===c.from&&x.to===c.to), r=sp&&(sp.rows||[]).find(x=>x.empId===a.empId), out={};
+      let left=0;
+      if(r) left=Number(r.unpaidDed)||0;
+      else if(state.attendance.some(x=>x.empId===a.empId&&x.date>=c.from&&x.date<=c.to)) left=Number((buildPayroll(c.from,c.to)[a.empId]||{}).unpaidDed)||0;
+      state.adjustments.filter(x=>x.empId===a.empId&&x.kind==='ded'&&x.loanId&&x.date>=c.from&&x.date<=c.to).reverse().forEach(x=>{ const s=Math.min(left,Number(x.amount)||0); out[x.id]=s; left-=s; });
+      _loanShortCache.set(k,out);
+    }
+    return sum+(_loanShortCache.get(k)[a.id]||0);
+  },0);
+}
 function loanRepaid(loanId){
   const bySalary=state.adjustments.filter(a=>a.loanId===loanId && a.kind==='ded').reduce((s,a)=>s+(Number(a.amount)||0),0);
   const loan=state.loans.find(l=>l.id===loanId);
   const byCash=loan&&Array.isArray(loan.repayments)?loan.repayments.reduce((s,r)=>s+(Number(r.amount)||0),0):0; // 私下現金還款（不扣薪）
-  return bySalary+byCash;
+  return Math.max(0,bySalary-loanShort(loanId))+byCash;
 }
 function loanBalance(loan){ return Math.max(0, (Number(loan.amount)||0) - loanRepaid(loan.id)); }
 // 本期是否已對此借支扣過款
@@ -6625,7 +6647,7 @@ function viewLoans(){
       <td class="num">${money(l.amount)}</td>
       <td class="num">${money(repaid)}（${pct}%）</td>
       <td class="num" style="font-weight:600;color:${done?'var(--accent)':'var(--danger)'}">${done?'已還清':money(bal)}</td>
-      <td>${l.lender?`<span class="tag" style="background:#eef2f7;color:var(--info)">跟 ${esc(l.lender)} 借</span> `:''}${esc(l.note||'')}${repayDetail(l)}</td>
+      <td>${l.lender?`<span class="tag" style="background:#eef2f7;color:var(--info)">跟 ${esc(l.lender)} 借</span> `:''}${esc(l.note||'')}${loanShort(l.id)>=1?`<div style="font-size:11px;color:var(--danger)">有 ${money(loanShort(l.id))} 那期薪水不夠扣，留在餘額</div>`:''}${repayDetail(l)}</td>
       <td style="white-space:nowrap">${withCash?`<button class="act" data-loancash="${l.id}" style="color:var(--accent)">現金還款</button> `:''}<button class="act danger" data-delloan="${l.id}">刪</button></td>
     </tr>`;
   };
