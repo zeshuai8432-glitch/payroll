@@ -114,7 +114,7 @@
 <nav id="nav"></nav>
 <main id="app"></main>
 <script>
-const APP_VERSION = 'vP2026.12.29d-direct'; // 版本號顯示在頁首，方便確認拿到新版
+const APP_VERSION = 'vP2026.12.29e-outside'; // 版本號顯示在頁首，方便確認拿到新版
 const LS='pinyou_data_v1';
 // ── 雲端端對端加密（與 payroll／簡化版共用同一組密碼與鑰匙；同網域共用 localStorage，解鎖一次三系統都通）──
 const E2E_SALT='PMENC1|dz-gx-py|2026';
@@ -1777,8 +1777,9 @@ function prLinkItems(dd){
   const byId={}; (dd.sites||[]).forEach(x=>{ if(x&&x.id) byId[x.id]=x; });
   const top=sid=>{ let x=byId[sid],n=0; while(x&&x.parentSiteId&&byId[x.parentSiteId]&&n++<5) x=byId[x.parentSiteId]; return x; };
   const autoDeal=new Set((dd.deals||[]).filter(d=>d&&d.autoSiteId).map(d=>d.id)), out=[];
+  const reimb=new Set(parkEntriesOf(dd).map(t=>t&&t.kind==='out'&&t.reimbCostId).filter(Boolean));
   (dd.costs||[]).forEach(c=>{ if(!c||c.id==null||/^py-/.test(String(c.id))||c.pinyouId) return; const t=top(c.siteId); if(!t) return;
-    out.push({kind:'cost',base:'pr-'+c.id,key:String(c.id),sid:t.id,psite:t.name,date:c.date||'',item:String(c.item||'PAYROLL成本'),amount:num(c.amount),account:PR_ACC[c.payer]||PR_ACC.py}); });
+    out.push({kind:'cost',base:'pr-'+c.id,key:String(c.id),sid:t.id,psite:t.name,date:c.date||'',item:String(c.item||'PAYROLL成本'),amount:num(c.amount),account:PR_ACC[c.payer]||PR_ACC.py,byPy:!PR_ACC[c.payer]||c.payer==='py'||reimb.has(c.id)}); });
   parkEntriesOf(dd).forEach(t=>{ if(!t||t.id==null||t.fromDeal) return;
     if(t.kind==='out'){ if(t.reimbCostId||t.autoDealId) return;
       out.push({kind:'park',base:'pk-'+t.id,key:String(t.id),date:t.date||'',item:String(t.note||'品佑代支出'),amount:num(t.amount),account:PR_ACC.py,wage:t.payrollWage||''}); }
@@ -1802,6 +1803,8 @@ function prBuildPlan(dd,revive){
     const snap=lkSnap(it);
     if(!row&&it.wage){ const w=wageRow[it.item.replace(/\s/g,'')]; if(w&&!keys.has(String(w.payrollLedgerId||''))) row=w; } // 同一期工資以前換過編號
     let site=it.kind==='park'?PT0.site:(it.kind==='other'?'':prMapSite(it.sid,it.psite));
+    // 外面案場的成本：品佑付的（或已由品佑報銷）＝品佑代付；他們自己付的跟品佑無關
+    if(it.kind==='cost'&&site==='__held__') site=it.byPy?'__adv__':'-';
     if(it.direct&&site==='__held__') site='-'; // 做外面的、錢又直接進他們戶頭：跟品佑無關
     if(row){
       used.add(row.id);
@@ -1824,14 +1827,15 @@ function prBuildPlan(dd,revive){
     if(!ok) return; if(x.lk!==undefined) plan.rm.push(x); else plan.review.push({row:x,gone:true}); });
   return plan;
 }
-const siteOfRow=x=>state.incomes.includes(x)?'__held__':x.site;
+const siteOfRow=x=>state.incomes.includes(x)?'__held__':(x.payrollId&&x.partnerAcct?'__adv__':x.site);
 // 直接匯給他們的：品佑的案場成本，但已經付清，不能算進「品佑尚欠」；放在品佑這裡的才算
 function prSetDirect(row,it){ if(it.direct){ delete row.partnerEarned; row.paidDirect=true; row.note=`發包給${PT0.label}，已直接匯款（PAYROLL：${it.psite}）`; } else { delete row.paidDirect; row.partnerEarned=true; row.note=`發包給${PT0.label}（PAYROLL：${it.psite}）`; } }
 function prMakeRow({it,snap,site,id}){
-  const held=site==='__held__', row={id,date:it.date,site:held?PARK_SITE:site,item:it.item,amount:it.amount,account:it.account,method:'',partner:PT0.label,lk:snap,lkSite:1};
+  const held=site==='__held__', adv=site==='__adv__', row={id,date:it.date,site:held||adv?PARK_SITE:site,item:it.item,amount:it.amount,account:it.account,method:'',partner:PT0.label,lk:snap,lkSite:1};
   if(it.kind==='cost') row.payrollId=it.key; else row.payrollLedgerId=it.key;
   if(it.kind==='park'){ row.partnerAcct=true; row.note='PAYROLL 品佑代支出帳戶'; if(it.wage) row.payrollWage=it.wage; }
   else if(it.kind==='bill'){ if(held){ row.partnerAcct=true; row.note=`代收（${PT0.label}做外面的）·${it.psite}`; } else prSetDirect(row,it); }
+  else if(adv){ row.partnerAcct=true; row.note=`品佑代付（${PT0.label}做外面的）·${it.psite}`; }
   else row.note='';
   (held?state.incomes:state.expenses).push(row);
 }
@@ -1841,12 +1845,12 @@ function prApplyPlan(p){
   p.mark.forEach(({row,it,snap,site})=>{ row.lk=snap; if(row.payrollLedgerId) row.payrollLedgerId=it.key; if(site&&siteOfRow(row)===site) row.lkSite=1; });
   p.upd.forEach(({row,it,snap,site})=>{
     if(row.lkSite&&site&&siteOfRow(row)!==site){
-      if(site==='-'||site==='__held__'||siteOfRow(row)==='__held__'){ prDropRows([row]); if(site!=='-') prMakeRow({it,snap,site,id:linkFreeId(it.base,new Set([...(state.deletedIds||[]),row.id]))}); return; }
+      if(/^(-|__held__|__adv__)$/.test(site)||/^__/.test(siteOfRow(row))){ prDropRows([row]); if(it.kind==='cost') state.prRevive=[...new Set([...(state.prRevive||[]),it.base])]; if(site!=='-') prMakeRow({it,snap,site,id:linkFreeId(it.base,new Set([...(state.deletedIds||[]),row.id]))}); return; }
       row.site=site;
     }
     if(row.lk!==snap) prSetRow(row,it); row.lk=snap;
   });
-  p.add.forEach(x=>{ prMakeRow(x); if(x.it.sid&&!(state.siteMap||{})['id:'+x.it.sid]) prSetMap(x.it.sid,'',x.site); }); // 記案場編號，之後改名也認得
+  p.add.forEach(x=>{ prMakeRow(x); if(x.it.sid&&!(state.siteMap||{})['id:'+x.it.sid]) prSetMap(x.it.sid,'',x.site==='__adv__'?'__held__':x.site); }); // 記案場編號，之後改名也認得
   if(p.rm.length) prDropRows(p.rm);
   const n=p.mark.length+p.upd.length+p.add.length+p.rm.length; if(n) save(true); return n;
 }
@@ -1910,7 +1914,7 @@ function prLinkCardHtml(){
   const btn='<button class="act" id="lk-now">立即核對</button>';
   if(!prAutoOn()) return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🔗 跟 PAYROLL 連動（未開啟）</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${prOldRows().length?'<button class="btn" id="lk-fresh">清掉舊的，重新連動…</button><button class="act" id="lk-on">保留舊的，開啟連動…</button>':'<button class="btn" id="lk-on">開啟連動…</button>'}</div></div><p class="sub" style="margin:6px 0 0">開啟後，PAYROLL 的案場成本、品佑代支出、已收款的請款單會自動變成這裡的支出，那邊改金額、刪除或取消收款，這裡也跟著變。開啟前會先告訴你會新增幾筆。</p></div>`;
   const p=prPlan||{review:[],unmapped:{},old:{}}, un=Object.values(p.unmapped), old=Object.entries(p.old);
-  const opts=`<option value="">選案場…</option><option value="-">不用連（不是品佑付的）</option><option value="__held__">他們做外面的（只記代收）</option>`+(state.projects||[]).map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
+  const opts=`<option value="">選案場…</option><option value="-">不用連（不是品佑付的）</option><option value="__held__">東澤建龍自己接的外面案（錢先放品佑）</option>`+(state.projects||[]).map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
   return `<div class="card" style="border-left:3px solid #2563eb"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🔗 跟 PAYROLL 連動（已開啟） <span class="sub" style="font-weight:400">${esc(prLinkMsg)}</span></h2><div style="display:flex;gap:8px">${btn}<button class="act" id="lk-fresh">清掉重連…</button><button class="act" id="lk-off">關閉連動</button></div></div>
     ${un.length?`<div style="font-size:13px;font-weight:700;margin:10px 0 4px">這 ${un.length} 個 PAYROLL 案場還沒配對（選一次就好）</div>${un.map(u=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(u.name)}</b>　<span class="sub">${u.n} 筆・${money(u.sum)}</span></span><select data-lkmap="${esc(u.sid+'|'+u.name)}" style="max-width:230px">${opts}</select></div>`).join('')}`:''}
     ${old.length?`<div style="font-size:13px;font-weight:700;margin:12px 0 4px">以前整筆帶過發包款的案場</div><p class="sub" style="margin:0 0 4px">換成一張一張對應請款單，之後才會自動更新。沒換之前，這個案場的請款不會連過來，免得重複。</p>${old.map(([k,o])=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><span><b>${esc(k)}</b><br>以前帶的 ${o.rows.length} 筆 ${money(o.sum)}　→　PAYROLL 已收款 ${o.bills} 張 ${money(o.billSum)}</span>${o.bills?`<button class="act on" data-lkold="${esc(k)}">換成一張一張</button>`:'<span class="sub">PAYROLL 目前沒有已收款的單</span>'}</div>`).join('')}`:''}
@@ -1923,8 +1927,8 @@ function bindPrLink(){
   on('lk-now',()=>{ if(!prSyncReady()){ alert('請等右上角顯示「已同步」再核對。'); return; } prLinkMsg='核對中…'; render(); checkPayrollCosts(false).then(()=>render()); });
   on('lk-off',()=>{ if(!confirm('關閉連動？\n\n已經連進來的支出會留著，之後 PAYROLL 的變動不會再過來。')) return; state.prAuto=false; state.prAutoAt=Date.now(); save(); });
   document.querySelectorAll('[data-lkmap]').forEach(sel=>sel.onchange=()=>{ if(!sel.value) return; const u=prPlan.unmapped[sel.dataset.lkmap];
-    const label=sel.value==='__held__'?'他們做外面的（只記代收）':sel.value;
-    if(sel.value!=='-'&&!confirm(`把 PAYROLL 的「${u.name}」配對到「${label}」？\n\n會新增 ${u.n} 筆，合計 ${money(u.sum)}，之後自動連動。`)){ sel.value=''; return; }
+    const label=sel.value==='__held__'?'東澤建龍自己接的外面案（錢先放品佑）':sel.value;
+    if(sel.value!=='-'&&!confirm(`把 PAYROLL 的「${u.name}」配對到「${label}」？\n\n${sel.value==='__held__'?'請款會記成「代收」，品佑付的材料會記成「品佑代付」，都在「往來」頁，不算品佑的損益。他們自己付的材料不會帶。':`會新增 ${u.n} 筆，合計 ${money(u.sum)}，`}之後自動連動。`)){ sel.value=''; return; }
     prSetMap(u.sid,u.name,sel.value); save(); prRunLink(); render(); });
   document.querySelectorAll('[data-lkold]').forEach(b=>b.onclick=()=>{ const k=b.dataset.lkold,o=prPlan.old[k]; if(!o) return;
     if(!confirm(`「${k}」換成一張一張？\n\n・移除以前整筆帶的 ${o.rows.length} 筆 ${money(o.sum)}\n・改成 ${o.bills} 張請款單 ${money(o.billSum)}\n\n這個案場的支出會變動 ${money(o.billSum-o.sum)}。`)) return;
