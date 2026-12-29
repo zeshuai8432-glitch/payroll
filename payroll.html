@@ -528,7 +528,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29o-delfix';
+const APP_VERSION = 'v2026.12.29p-costcol';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -8662,7 +8662,7 @@ function viewParkAcc(){
     if(d.ownerId) targetBonus[d.ownerId]=(targetBonus[d.ownerId]||0)+c.bonus;
     bookFund+=c.fund; totalTargetBonus+=c.bonus;
     return `<tr><td>${esc(d.name)}<div style="font-size:11px;color:var(--muted)">${esc(d.date||'')}${d.ownerId?'｜'+esc(empName(d.ownerId)):''}</div></td>
-      <td class="num">${money(d.amount)}${taxBreakdownHtml(d,c)}</td><td class="num">${money(c.tax)}</td><td class="num">${money(afterTax)}</td><td class="num" style="color:var(--accent)">${money(c.bonus)}</td><td class="num">${money(c.fund)}</td></tr>`;
+      <td class="num">${money(d.amount)}${taxBreakdownHtml(d,c)}</td><td class="num">${money(c.tax)}</td><td class="num">${money(afterTax)}</td><td class="num" style="color:var(--danger)">${money(Number(d.cost)||0)}</td><td class="num">${money(c.profit)}</td><td class="num" style="color:var(--accent)">${money(c.bonus)}</td><td class="num">${money(c.fund)}</td></tr>`;
   }).join('');
 
   const grossBonus=totalTargetBonus; // 帳面應發（還沒扣掉已發放的）
@@ -8831,7 +8831,7 @@ function viewParkAcc(){
   </div>
   <div class="card">
     <div style="font-size:14px;font-weight:600;margin-bottom:8px">明細（錢在品佑帳戶的分潤）</div>
-    ${detailRows===''?'<div class="empty">目前沒有「錢進哪個帳戶＝品佑」的分潤。建分潤時記得把「錢進哪個帳戶」選品佑。</div>':`<div class="scroll"><table><thead><tr><th>案場</th><th class="num">請款</th><th class="num">稅金</th><th class="num">稅後</th><th class="num">獎金</th><th class="num">公積金</th></tr></thead><tbody>${detailRows}</tbody></table></div>`}
+    ${detailRows===''?'<div class="empty">目前沒有「錢進哪個帳戶＝品佑」的分潤。建分潤時記得把「錢進哪個帳戶」選品佑。</div>':`<div class="scroll"><table><thead><tr><th>案場</th><th class="num">請款</th><th class="num">稅金</th><th class="num">稅後</th><th class="num">成本</th><th class="num">淨利</th><th class="num">獎金</th><th class="num">公積金</th></tr></thead><tbody>${detailRows}</tbody></table></div>`}
   </div>`;
 }
 
