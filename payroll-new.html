@@ -603,7 +603,7 @@ function rememberDeletedPhoto(id,url){
   state.billingPhotoDeleted=state.billingPhotoDeleted||{};
   state.billingPhotoDeleted[id]=[...new Set([...(state.billingPhotoDeleted[id]||[]),url])];
 }
-const APP_VERSION='vN2026.12.29d-bigbox'; // 版本號顯示在右上角，方便確認拿到新版
+const APP_VERSION='vN2026.12.29e-export'; // 版本號顯示在右上角，方便確認拿到新版
 // 本地時區的今天（yyyy-mm-dd）。toISOString 是 UTC，台灣早上 8 點前會差一天
 function localISODate(d=new Date()){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 // 單價可打算式（例：1200*1.1）
@@ -2560,6 +2560,31 @@ function billPdfName(ids){
   if(l.length===1) return [mdOf(l[0].date),type,l[0].site,String(l[0].note||'').split(/\r?\n/)[0].trim().slice(0,20)].filter(Boolean).join(' ');
   return [mdOf(''),type,one(l.map(b=>b.site))||one(l.map(b=>parentSiteName(b.site)))||'多案場',`共${l.length}張`].join(' ');
 }
+const inAppBrowser=()=>/Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent||'');
+const iosStandalone=()=>!!(window.navigator&&window.navigator.standalone);
+const printMayFail=()=>iosStandalone()||inAppBrowser(); // 主畫面捷徑、LINE 內建瀏覽器按列印常沒反應，改開新分頁
+function openPrintableTab(title,innerHtml,wrapOpen,wrapClose,bodyClass){
+  let css=''; try{ css=[...document.querySelectorAll('style')].map(s=>s.textContent).join('\n'); }catch(e){}
+  const doc='<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">'
+    +'<meta name="viewport" content="width=device-width,initial-scale=1">'
+    +'<title>'+pdfName(title).replace(/[<>&]/g,'')+'</title>'
+    +'<style>'+css+'</style>'
+    +'<style>body{margin:0;background:#fff}#print-overlay{position:static!important;padding:14px;min-height:0!important;background:#fff!important}'
+    +'#print-overlay .pbar,.no-print{display:none!important}</style></head>'
+    +'<body'+(bodyClass?' class="'+bodyClass+'"':'')+'>'
+    +(wrapOpen||'<div id="print-overlay"><div class="pdoc">')
+    +innerHtml
+    +(wrapClose||'</div></div>')
+    +'</body></html>';
+  try{
+    const url=URL.createObjectURL(new Blob([doc],{type:'text/html'}));
+    const a=document.createElement('a');
+    a.href=url; a.target='_blank'; a.rel='noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(e){} },60000);
+    return true;
+  }catch(e){ return false; }
+}
 function printHTML(title, inner, opts){
   document.title=pdfName(title); // 存成 PDF 時瀏覽器拿它當檔名，關閉後還原
   const old=document.getElementById('print-overlay'); if(old) old.remove();
@@ -2569,11 +2594,14 @@ function printHTML(title, inner, opts){
   ov.innerHTML=`
     <div class="pbar">
       <button class="btn" id="po-print">列印 / 存成 PDF</button>
+      <button class="act" id="po-tab" style="border:1px solid var(--line2);border-radius:8px;padding:0 14px" title="手機按列印沒反應時用這個，再用瀏覽器的分享 → 列印">↗ 在瀏覽器開啟</button>
       <button class="act" id="po-close" style="border:1px solid var(--line2);border-radius:8px;padding:0 14px">關閉</button>
     </div>
     <div class="pdoc">${inner}</div>`;
   document.body.appendChild(ov);
-  document.getElementById('po-print').onclick=()=>window.print();
+  const _tab=()=>openPrintableTab(title,ov.querySelector('.pdoc').outerHTML,'<div id="print-overlay"'+(opts&&opts.landscape?' class="landscape"':'')+'>','</div>');
+  document.getElementById('po-tab').onclick=()=>{ if(!_tab()) alert('開新分頁被瀏覽器擋住了，請改用 Safari 或 Chrome 開啟這個網站再試。'); };
+  document.getElementById('po-print').onclick=()=>{ if(printMayFail()&&_tab()) return; window.print(); };
   document.getElementById('po-close').onclick=()=>{ ov.remove(); document.title=_pageTitle; };
   ov.scrollTop=0;
 }
@@ -2883,13 +2911,13 @@ function viewBillingReq(){
         <td>${esc(b.client||'')}</td>
         <td class="num">${money(billingAmount(b))}</td>
         <td><button class="act ${b.settled?'':'muted'}" data-togglesettle="${b.id}">${b.settled?'已收款':'未收款'}</button></td>
-        <td><button class="act" data-copy-req="${b.id}">複製</button> <button class="act" data-billprint="${b.id}">列印</button> <button class="act danger" data-delbill="${b.id}">刪</button></td>
-      </tr>`).join('');
-    return `<details class="card" open><summary>${esc(name)}<span style="margin-left:auto;font-size:16px;font-weight:700">${money(groups[name].reduce((s,b)=>s+billingAmount(b),0))}</span></summary><div class="card-body"><div class="scroll"><table><thead><tr><th style="width:34px"></th><th>日期</th><th>說明</th><th>業主</th><th class="num">金額</th><th>收款</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      </tr>
+      <tr><td colspan="6" style="border-top:0;padding-top:0"><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="act" data-copy-req="${b.id}">複製</button> <button class="act" data-billprint="${b.id}" style="border:1px solid var(--accent);border-radius:8px;padding:0 12px;color:var(--accent);font-weight:600">匯出 PDF</button> <button class="act danger" data-delbill="${b.id}">刪</button></div></td></tr>`).join('');
+    return `<details class="card" open><summary>${esc(name)}<span style="margin-left:auto;font-size:16px;font-weight:700">${money(groups[name].reduce((s,b)=>s+billingAmount(b),0))}</span></summary><div class="card-body"><div class="scroll"><table><thead><tr><th style="width:34px"></th><th>日期</th><th>說明</th><th>業主</th><th class="num">金額</th><th>收款</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <button class="act" data-bill-pickall="${esc(name)}">全選此案場</button>
-        <button class="act" data-batch-merge="1">列印勾選（合併一張）</button>
-        <button class="act" data-batch-req="${esc(name)}">列印勾選（分張）</button>
+        <button class="act" data-batch-merge="1">匯出勾選（合併一張）</button>
+        <button class="act" data-batch-req="${esc(name)}">匯出勾選（分張）</button>
         <button class="act" data-batch-reqall="${esc(name)}">列印此案場全部（分張）</button>
       </div></div></details>`;
   }).join('');
@@ -2954,14 +2982,14 @@ function viewBillingAdd(){
         <td>${esc(b.client||'')}</td>
         <td class="num">${money(billingAmount(b))}</td>
         <td><button class="act ${b.settled?'':'muted'}" data-togglesettle="${b.id}">${b.settled?'已收款':'未收款'}</button></td>
-        <td><button class="act" data-copy-add="${b.id}">複製</button> <button class="act" data-billedit-add="${b.id}">改</button> <button class="act" data-billprint="${b.id}">列印</button> <button class="act" data-billsign="${b.id}">${billingSigs[b.id]?'已簽':'簽名'}</button> <button class="act" data-photoup="${b.id}">照片</button> <button class="act danger" data-delbill="${b.id}">刪</button></td>
-      </tr>`;
+      </tr>
+      <tr><td colspan="6" style="border-top:0;padding-top:0"><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="act" data-copy-add="${b.id}">複製</button> <button class="act" data-billedit-add="${b.id}">改</button> <button class="act" data-billprint="${b.id}" style="border:1px solid var(--accent);border-radius:8px;padding:0 12px;color:var(--accent);font-weight:600">匯出 PDF</button> <button class="act" data-billsign="${b.id}">${billingSigs[b.id]?'已簽':'簽名'}</button> <button class="act" data-photoup="${b.id}">照片</button> <button class="act danger" data-delbill="${b.id}">刪</button></div></td></tr>`;
     }).join('');
-    return `<details class="card" open><summary>${esc(name)}<span style="margin-left:auto;font-size:16px;font-weight:700">${money(groups[name].reduce((s,b)=>s+billingAmount(b),0))}</span></summary><div class="card-body"><div class="scroll"><table><thead><tr><th style="width:34px"></th><th>日期</th><th>追加項目</th><th>業主</th><th class="num">金額</th><th>收款</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    return `<details class="card" open><summary>${esc(name)}<span style="margin-left:auto;font-size:16px;font-weight:700">${money(groups[name].reduce((s,b)=>s+billingAmount(b),0))}</span></summary><div class="card-body"><div class="scroll"><table><thead><tr><th style="width:34px"></th><th>日期</th><th>追加項目</th><th>業主</th><th class="num">金額</th><th>收款</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <button class="act" data-bill-pickall="${esc(name)}">全選此案場</button>
-        <button class="act" data-batch-merge="1">列印勾選（合併一張）</button>
-        <button class="act" data-batch-pick="1">列印勾選（分張）</button>
+        <button class="act" data-batch-merge="1">匯出勾選（合併一張）</button>
+        <button class="act" data-batch-pick="1">匯出勾選（分張）</button>
         <button class="act" data-batch-add="${esc(name)}">列印此案場全部（分張）</button>
       </div></div></details>`;
   }).join('');
