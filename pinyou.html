@@ -114,7 +114,7 @@
 <nav id="nav"></nav>
 <main id="app"></main>
 <script>
-const APP_VERSION = 'vP2026.12.29h-labor'; // 版本號顯示在頁首，方便確認拿到新版
+const APP_VERSION = 'vP2026.12.29i-delfix'; // 版本號顯示在頁首，方便確認拿到新版
 const LS='pinyou_data_v1';
 // ── 雲端端對端加密（與 payroll／簡化版共用同一組密碼與鑰匙；同網域共用 localStorage，解鎖一次三系統都通）──
 const E2E_SALT='PMENC1|dz-gx-py|2026';
@@ -253,7 +253,7 @@ function blank(){ return {projects:[],expenses:[],incomes:[],companies:[],accoun
   {id:'c-py',name:'品佑工程有限公司',taxId:'',addr:'',tel:'',bank:''},
   {id:'c-dz',name:'東澤工程行',taxId:'',addr:'',tel:'',bank:''},
   {id:'c-gx',name:'廣昕工程行',taxId:'',addr:'',tel:'',bank:''}
-],quotes:[],invoices:[],purchases:[],siteMap:{},deletedIds:[],resurrected:{ids:[],at:0},prBridge:false,prAuto:false,prAutoAt:0,siteMapAt:{},prRevive:[],rbOn:false,rbAt:0}; }
+],quotes:[],invoices:[],purchases:[],siteMap:{},deletedIds:[],resurrected:{ids:[],at:0},prBridge:false,prAuto:false,prAutoAt:0,siteMapAt:{},prRevive:[],rbOn:false,rbAt:0,reDel:{}}; }
 // PAYROLL 自動抓取：預設關閉。重複提醒的問題修過幾輪仍未收斂，
 // 使用者決定改成單方面在 PAYROLL 記錄就好。功能保留、只是不啟用，
 // 已經帶入的支出與按過的忽略記錄都原封不動，隨時可以在設定頁開回來。
@@ -280,7 +280,7 @@ function escBr(s){ return esc(s).replace(/\n/g,'<br>'); }
 function today(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; } // 本地時區；toISOString 是 UTC，台灣早上 8 點前會差一天
 function num(v){ const n=parseFloat(v); return isNaN(n)?0:n; }
 
-function packData(){ return {projects:state.projects,expenses:state.expenses,incomes:state.incomes,companies:state.companies,accounts:state.accounts,items:state.items||[],quotes:state.quotes||[],invoices:state.invoices||[],purchases:state.purchases||[],myCompanies:state.myCompanies||[],siteMap:state.siteMap||{},deletedIds:state.deletedIds||[],resurrected:state.resurrected||{ids:[],at:0},prBridge:!!state.prBridge,rbOn:!!state.rbOn,rbAt:state.rbAt||0,prAuto:!!state.prAuto,prAutoAt:state.prAutoAt||0,siteMapAt:state.siteMapAt||{},prRevive:state.prRevive||[],savedAt:Date.now()}; }
+function packData(){ return {projects:state.projects,expenses:state.expenses,incomes:state.incomes,companies:state.companies,accounts:state.accounts,items:state.items||[],quotes:state.quotes||[],invoices:state.invoices||[],purchases:state.purchases||[],myCompanies:state.myCompanies||[],siteMap:state.siteMap||{},deletedIds:state.deletedIds||[],resurrected:state.resurrected||{ids:[],at:0},prBridge:!!state.prBridge,reDel:state.reDel||{},rbOn:!!state.rbOn,rbAt:state.rbAt||0,prAuto:!!state.prAuto,prAutoAt:state.prAutoAt||0,siteMapAt:state.siteMapAt||{},prRevive:state.prRevive||[],savedAt:Date.now()}; }
 function load(){ try{ const r=localStorage.getItem(LS); if(r){ state=Object.assign(blank(),JSON.parse(r)); } }catch(e){} localDirty=!!localStorage.getItem(LS_DIRTY); _prevIds=collectIds(); refreshRecordBaseline(); }
 // 每日本機快照：每天第一次開啟/儲存時留一份當下資料，保留 7 天（雲端是單一檔案沒歷史，這是誤刪保險）
 function keepDailySnapshot(){
@@ -368,6 +368,8 @@ function setStatus(s){ cloudStatus=s; const el=document.getElementById('cloud-st
 function safeRender(){ const a=document.activeElement; if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return; render(); }
 function collectIds(){ const s=new Set(); MERGE.forEach(k=>(state[k]||[]).forEach(r=>{ if(r&&r.id!=null) s.add(r.id); })); return s; }
 function recordDeletions(){ const cur=collectIds(); if(_prevIds){ const del=new Set(state.deletedIds||[]); const newlyDel=new Set(); _prevIds.forEach(id=>{ if(!cur.has(id)){ del.add(id); newlyDel.add(id); } }); state.deletedIds=[...del];
+  // 救回之後又親手刪掉：記下刪除時間。只改自己的救回清單不夠，同步時會被雲端那份舊清單蓋回來，刪掉的又跑出來
+  if(newlyDel.size && state.resurrected && (state.resurrected.ids||[]).length){ const rs=new Set(state.resurrected.ids); newlyDel.forEach(id=>{ if(rs.has(id)) (state.reDel=state.reDel||{})[id]=Date.now(); }); }
   if(newlyDel.size && state.resurrected && (state.resurrected.ids||[]).length) state.resurrected.ids=state.resurrected.ids.filter(id=>!newlyDel.has(id)); // 救回後又真的刪掉的，不再復活
 } _prevIds=cur; }
 // 相同 id 依每筆 updatedAt 決定新舊；舊資料沒有 updatedAt 時才退回整份文件時間。
@@ -400,6 +402,8 @@ function mergeCloudDoc(cd){
   const resEff=(resCloud.at>=keepRes.at)?resCloud:keepRes;
   const resActive=!!(resEff.at && (Date.now()-resEff.at)<7*86400000 && (resEff.ids||[]).length);
   const rSet=resActive?new Set(resEff.ids):null;
+  const reDel={...(state.reDel||{})}; Object.entries(cd.reDel||{}).forEach(([k,v])=>{ if(!(reDel[k]>=v)) reDel[k]=v; }); state.reDel=reDel;
+  if(rSet) resEff.ids.forEach(id=>{ if(reDel[id]>resEff.at) rSet.delete(id); }); // 救回之後才刪的，以刪除為準
   const purgeDel=arr=>rSet?arr.filter(id=>!rSet.has(id)):arr;
   if(cloudTs>=localTs){
     MERGE.forEach(k=>{ state[k]=Array.isArray(cd[k])?cd[k]:[]; });
@@ -1460,7 +1464,7 @@ function bind(){
     if(expItemFilter===f) expItemFilter=to.trim();
     save(); alert(`已把 ${cnt} 筆「${f}」改成「${to.trim()}」。`);
   });
-  document.querySelectorAll('[data-exdel]').forEach(b=>b.onclick=()=>{ const x=state.expenses.find(y=>y.id===b.dataset.exdel); if(confirm(isRb(x)?'這筆是 PAYROLL 報銷進來的。\n\n只會從這裡刪掉，之後不會再進來，PAYROLL 那筆不會刪。確定？':'刪除這筆支出？')){ if(isRb(x)) state.deletedIds=[...new Set([...(state.deletedIds||[]),'pr-'+x.payrollId+'~x'])]; state.expenses=state.expenses.filter(x=>x.id!==b.dataset.exdel); save(); } });
+  document.querySelectorAll('[data-exdel]').forEach(b=>b.onclick=()=>{ const x=state.expenses.find(y=>y.id===b.dataset.exdel); if(confirm(isRb(x)?'這筆是 PAYROLL 報銷進來的。\n\n只會從這裡刪掉，之後不會再進來，PAYROLL 那筆不會刪。確定？':'刪除這筆支出？')){ if(x&&x.payrollId) state.deletedIds=[...new Set([...(state.deletedIds||[]),'pr-'+x.payrollId+'~x'])]; state.expenses=state.expenses.filter(x=>x.id!==b.dataset.exdel); save(); } });
   // PAYROLL 互抓：新增/忽略
   on('pr-check','onclick',()=>{
     // 雲端還沒同步就比對，會把已經帶入／已經忽略的整批誤判成新的
