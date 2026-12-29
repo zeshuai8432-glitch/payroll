@@ -114,7 +114,7 @@
 <nav id="nav"></nav>
 <main id="app"></main>
 <script>
-const APP_VERSION = 'vP2026.12.29b-space'; // 版本號顯示在頁首，方便確認拿到新版
+const APP_VERSION = 'vP2026.12.29c-fresh'; // 版本號顯示在頁首，方便確認拿到新版
 const LS='pinyou_data_v1';
 // ── 雲端端對端加密（與 payroll／簡化版共用同一組密碼與鑰匙；同網域共用 localStorage，解鎖一次三系統都通）──
 const E2E_SALT='PMENC1|dz-gx-py|2026';
@@ -1469,7 +1469,7 @@ function bind(){
   document.querySelectorAll('[data-pradd]').forEach(b=>b.onclick=()=>{ const f=prFound&&prFound[+b.dataset.pradd]; if(!f) return;
     if((f.src==='earned'||f.src==='cost')&&!f.site){ alert('這筆的案場名兩邊對不上，請先選「算到哪個案場」再新增。'); return; }
     prAddExpense(f); prFound.splice(+b.dataset.pradd,1); save(); });
-  document.querySelectorAll('[data-prskip]').forEach(b=>b.onclick=()=>{ const f=prFound&&prFound[+b.dataset.prskip]; if(!f) return; state.deletedIds=[...new Set([...(state.deletedIds||[]),f.eid])]; prFound.splice(+b.dataset.prskip,1); save(); });
+  document.querySelectorAll('[data-prskip]').forEach(b=>b.onclick=()=>{ const f=prFound&&prFound[+b.dataset.prskip]; if(!f) return; state.deletedIds=[...new Set([...(state.deletedIds||[]),f.eid,f.eid+'~x'])]; prFound.splice(+b.dataset.prskip,1); save(); });
   on('pr-addall','onclick',()=>{ if(!prFound||!prFound.length) return;
     // 案場對不上的「發包款」與「案場成本」都帶不進去。原本只算了發包款，
     // 成本那幾筆會靜靜留下來，使用者以為處理完了，下次開頁又看到。
@@ -1477,7 +1477,7 @@ function bind(){
     if(!confirm(`把 ${prFound.length-pending} 筆 PAYROLL 支出全部帶入？`+(pending?`\n\n另有 ${pending} 筆還沒選「算到哪個案場」，這次不會帶入、會留在清單上等你逐筆選。`:''))) return;
     const left=[]; prFound.forEach(f=>{ if(!prAddExpense(f)) left.push(f); }); prFound=left; save();
     if(left.length) alert(`還有 ${left.length} 筆留在清單上：案場名兩邊對不上，請逐筆選「算到哪個案場」再新增。`); });
-  on('pr-skipall','onclick',()=>{ if(!prFound||!prFound.length) return; if(!confirm(`全部忽略這 ${prFound.length} 筆？之後不會再提醒。`)) return; state.deletedIds=[...new Set([...(state.deletedIds||[]),...prFound.map(f=>f.eid)])]; prFound=[]; save(); });
+  on('pr-skipall','onclick',()=>{ if(!prFound||!prFound.length) return; if(!confirm(`全部忽略這 ${prFound.length} 筆？之後不會再提醒。`)) return; state.deletedIds=[...new Set([...(state.deletedIds||[]),...prFound.flatMap(f=>[f.eid,f.eid+'~x'])])]; prFound=[]; save(); });
   document.querySelectorAll('[data-exedit]').forEach(b=>b.onclick=()=>{ expEditId=b.dataset.exedit; render(); });
   document.querySelectorAll('[data-exeditcancel]').forEach(b=>b.onclick=()=>{ expEditId=null; render(); });
   document.querySelectorAll('[data-exeditok]').forEach(b=>b.onclick=()=>{
@@ -1659,7 +1659,7 @@ async function checkPayrollCosts(showFail,force){
   const haveInc=new Set(state.incomes.map(x=>x&&x.id));
   const haveSrc=new Set(state.expenses.map(x=>x&&x.payrollId).filter(Boolean).map(String));
   const haveLed=new Set([...state.expenses,...state.incomes].map(x=>x&&x.payrollLedgerId).filter(Boolean).map(String));
-  const del=new Set(state.deletedIds||[]);
+  const del=new Set(state.deletedIds||[]), revive=new Set(state.prRevive||[]);
   // 薪資那筆「公司負擔工資」在來源端每記一次就是一個新 id，光比 id 永遠抓不到重複。
   // 它帶著計薪期間標籤 payrollWage，同一期的工資項目名稱固定（例 0711工資），
   // 所以改用「對象＋項目名」這個穩定的業務鍵再擋一層，舊資料也適用。
@@ -1738,7 +1738,7 @@ async function checkPayrollCosts(showFail,force){
         // 進來的錢：可能是品佑發包給他們（品佑的成本），也可能是他們做外面的（代收）
         const eid='pe-'+key;
         const legacyHit=(P==='')&&(have.has('pe-'+t.id)||haveInc.has('pe-'+t.id)||haveLed.has(String(t.id)));
-        if(have.has(eid)||haveInc.has(eid)||haveLed.has(String(key))||legacyHit||del.has(eid)) return;
+        if(have.has(eid)||haveInc.has(eid)||haveLed.has(String(key))||legacyHit||(del.has(eid)&&!(auto&&revive.has(eid)))||del.has(eid+'~x')) return;
         const dl=t.autoDealId?dealById[t.autoDealId]:null;
         if(auto&&dl&&dl.autoSiteId) return; // 案場請款由自動連動一張一張處理
         const payrollSite=(dl&&dl.autoSiteId?topName(dl.autoSiteId):'')||String((dl&&dl.name)||'').trim();
@@ -1810,7 +1810,7 @@ function prBuildPlan(dd,revive){
       return;
     }
     if(it.kind==='bill'){ const o=plan.old[it.psite]; if(o){ o.bills++; o.billSum+=it.amount; return; } }
-    else if(del.has(it.base)&&!rev.has(it.base)){ plan.ignored.push(it); return; }
+    else if((del.has(it.base)&&!rev.has(it.base))||del.has(it.base+'~x')){ /* ~x＝重新連動之後，使用者又親手刪掉或忽略的 */ plan.ignored.push(it); return; }
     if(it.kind==='other'){ plan.other=(plan.other||[]).concat(it); return; }
     if(site==='-') return;
     if(!site){ const k=it.sid+'|'+it.psite, u=plan.unmapped[k]=plan.unmapped[k]||{sid:it.sid,name:it.psite,n:0,sum:0}; u.n++; u.sum+=it.amount; return; }
@@ -1853,22 +1853,62 @@ function prRunLink(){
   const t=new Date(); prLinkMsg=`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')} 已核對`+((p.add.length||p.upd.length||p.rm.length)?`：新增 ${p.add.length}、更新 ${p.upd.length}、移除 ${p.rm.length}`:'，沒有變動')+(Array.isArray(prDoc.pyLink)?'':'（PAYROLL 還沒更新到新版，請款暫時連不過來）');
 }
 async function prLoadDoc(){ try{ prDoc=await fetchPayrollDoc(PT0.url); if(!prDoc) prLinkMsg='PAYROLL 有加密還沒解鎖，或雲端沒有資料'; }catch(e){ prDoc=null; prLinkMsg='PAYROLL 讀取失敗，下次再試'; } return prDoc; }
+// 重來之前的完整備份：下載一份檔案，也存一份在瀏覽器的大容量區；都做不到就不動資料
+async function freshBackup(name){
+  const raw=JSON.stringify(packData()); let ok=false;
+  try{ const db=await _archiveDb(); await new Promise((y,n)=>{ const t=db.transaction('kv','readwrite'); t.objectStore('kv').put({at:Date.now(),data:raw},'fresh_'+name+'_'+Date.now()); t.oncomplete=y; t.onerror=t.onabort=()=>n(t.error); }); db.close(); ok=true; }catch(e){}
+  try{ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'})); a.download=name+'_重新連動前備份_'+new Date().toLocaleDateString('sv')+'.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000); }catch(e){}
+  return ok;
+}
+const prOldRows=()=>prAllRows().filter(x=>x&&(x.payrollId||x.payrollLedgerId)&&isDzRow(x));
+// 要新增的裡面，跟自己手動記的（同一天、同金額）可能重複的
+const prMaybeDup=add=>{ const own=new Set(state.expenses.filter(x=>x&&!x.payrollId&&!x.payrollLedgerId).map(x=>x.date+'|'+Math.round(num(x.amount)))); return add.filter(x=>x.it.amount&&own.has(x.it.date+'|'+Math.round(x.it.amount))); };
+const dupText=l=>l.length?`\n\n⚠ 有 ${l.length} 筆跟你自己手動記的同一天、同金額，可能重複，開啟後請看一下：\n${l.slice(0,6).map(x=>`・${x.it.date}　${x.site}　${x.it.item}　${money(x.it.amount)}`).join('\n')}${l.length>6?'\n・…':''}`:'';
+// 清掉以前從 PAYROLL 帶進來的，全部照這次的方式重連
+async function prFreshLink(){
+  if(!prSyncReady()){ alert('請等右上角顯示「已同步」再按。'); return; }
+  if(!await prLoadDoc()){ alert(prLinkMsg+'。'); render(); return; }
+  if(!Array.isArray(prDoc.pyLink)){ alert('PAYROLL 還沒有請款清單。\n\n請先打開新版 PAYROLL、確認「品佑帳戶結算」有選好品佑帳戶，隨便存一筆、等到顯示「已同步」，再回來按。'); return; }
+  const old=prOldRows(), ids=new Set(old.map(x=>x.id)), S=a=>a.reduce((s,x)=>s+num((x.it||x).amount),0);
+  const before={expenses:state.expenses,incomes:state.incomes,siteMap:state.siteMap,siteMapAt:state.siteMapAt,prRevive:state.prRevive};
+  const back=()=>Object.assign(state,before);
+  const bases=[...new Set(old.flatMap(x=>[String(x.id).split('~')[0], x.payrollId?'pr-'+x.payrollId:'', x.payrollLedgerId?'pk-'+x.payrollLedgerId:'', x.payrollLedgerId?'pe-'+x.payrollLedgerId:''].filter(Boolean)))];
+  const t=Date.now(), at={...(before.siteMapAt||{})}, map={};
+  // 以前選的案場配對也清掉重選；進凱的配對共用同一份，有開逐筆確認就留著
+  if(state.prBridge) Object.assign(map,before.siteMap); else Object.keys(before.siteMap||{}).forEach(k=>{ map[k]=''; at[k]=t; });
+  Object.assign(state,{expenses:state.expenses.filter(x=>!ids.has(x.id)),incomes:state.incomes.filter(x=>!ids.has(x.id)),siteMap:map,siteMapAt:at,prRevive:[...new Set([...(before.prRevive||[]),...bases])]});
+  const snap=state.deletedIds; state.deletedIds=[...new Set([...(snap||[]),...ids])]; // 試算用，跟真的刪掉之後一樣
+  let p; try{ p=prBuildPlan(prDoc); }finally{ state.deletedIds=snap; }
+  const work={expenses:state.expenses,incomes:state.incomes,siteMap:state.siteMap,siteMapAt:state.siteMapAt,prRevive:state.prRevive}; back(); // 還沒確定前，畫面和資料都不動
+  const kd=k=>p.add.filter(x=>x.it.kind===k), un=Object.values(p.unmapped), g={};
+  old.forEach(x=>{ const k=state.incomes.includes(x)?'代收':x.payrollId?'案場成本':(x.partnerEarned?'發包款':'代支出'); (g[k]=g[k]||[]).push(x); });
+  if(!confirm(`清掉舊的，重新連動？\n\n【會刪掉】以前從 PAYROLL 帶進來的 ${old.length} 筆：\n${Object.keys(g).map(k=>`・${k} ${g[k].length} 筆 ${money(S(g[k]))}`).join('\n')||'・沒有'}\n\n【重新連進來】\n・案場成本 ${kd('cost').length} 筆 ${money(S(kd('cost')))}\n・發包款（請款單） ${kd('bill').length} 筆 ${money(S(kd('bill')))}\n・代支出 ${kd('park').length} 筆 ${money(S(kd('park')))}\n・還要你選案場的：${un.length} 個案場 ${money(un.reduce((s,u)=>s+u.sum,0))}\n・要你確認的其他進帳：${(p.other||[]).length} 筆 ${money(S(p.other||[]))}\n\n你自己手動記的完全不動。${dupText(prMaybeDup(p.add))}\n\n按「確定」會先下載一份備份，再開始。`)) return;
+  let rev=work.prRevive;
+  if(p.ignored.length&&confirm(`另外有 ${p.ignored.length} 筆（${money(S(p.ignored))}）是以前按過忽略、刪掉或清除的。\n\n・「確定」＝也一起連進來，兩邊才會一致\n・「取消」＝維持不要（例如你在這裡已經自己記過了）`)) rev=[...new Set([...rev,...p.ignored.map(x=>x.base)])];
+  if(!await freshBackup('品佑帳本')){ alert('備份沒有存成功，所以沒有動任何資料。\n\n請到設定頁按「匯出備份」，再截圖給我。'); return; }
+  const now=state; if(now.expenses!==before.expenses||now.incomes!==before.incomes){ alert('剛剛資料有更新，請再按一次。'); return; }
+  const keep={}; old.forEach(x=>{ if(!x.partnerEarned) keep[x.payrollId?'c'+x.payrollId:'l'+x.payrollLedgerId]=x; });
+  Object.assign(state,work,{prRevive:rev,prAuto:true,prAutoAt:Date.now()}); prFound=null; save();
+  prRunLink();
+  let c=0; prOldRows().forEach(x=>{ const o=keep[x.payrollId?'c'+x.payrollId:'l'+x.payrollLedgerId]; if(!o) return; ['method','account'].forEach(k=>{ if(o[k]&&o[k]!==x[k]){ x[k]=o[k]; c++; } }); }); if(c) save(true); // 你補過的付款方式、帳號留著
+  await checkPayrollCosts(false); render();
+}
 async function prEnableLink(){
   if(!prSyncReady()){ alert('請等右上角顯示「已同步」再開啟。'); return; }
   if(!await prLoadDoc()){ alert(prLinkMsg+'。'); render(); return; }
   if(!Array.isArray(prDoc.pyLink)){ alert('PAYROLL 還沒有請款清單。\n\n請先打開新版 PAYROLL、確認「品佑帳戶結算」有選好品佑帳戶，隨便存一筆、等到顯示「已同步」，再回來開啟。'); return; }
   const p=prBuildPlan(prDoc), S=a=>a.reduce((s,x)=>s+num((x.it||x).amount),0), kd=k=>p.add.filter(x=>x.it.kind===k), un=Object.values(p.unmapped), old=Object.keys(p.old);
-  if(!confirm(`開啟「跟 PAYROLL 連動」？\n\n・已經帶過、金額一樣：${p.mark.length} 筆（直接連上，不會重複）\n・新增案場成本：${kd('cost').length} 筆 ${money(S(kd('cost')))}\n・新增發包款（請款單）：${kd('bill').length} 筆 ${money(S(kd('bill')))}\n・新增代支出：${kd('park').length} 筆 ${money(S(kd('park')))}\n・兩邊不一樣，列出來讓你選：${p.review.length} 筆\n・還沒配對的案場：${un.length} 個\n・以前整筆帶過發包款的案場：${old.length} 個（先不動，另外讓你決定）\n\n會先存一份今天的備份快照。確定開啟？`)) return;
+  if(!confirm(`開啟「跟 PAYROLL 連動」？\n\n・已經帶過、金額一樣：${p.mark.length} 筆（直接連上，不會重複）\n・新增案場成本：${kd('cost').length} 筆 ${money(S(kd('cost')))}\n・新增發包款（請款單）：${kd('bill').length} 筆 ${money(S(kd('bill')))}\n・新增代支出：${kd('park').length} 筆 ${money(S(kd('park')))}\n・兩邊不一樣，列出來讓你選：${p.review.length} 筆\n・還沒配對的案場：${un.length} 個\n・以前整筆帶過發包款的案場：${old.length} 個（先不動，另外讓你決定）${dupText(prMaybeDup(p.add))}\n\n會先存一份今天的備份快照。確定開啟？`)) return;
   if(p.ignored.length&&confirm(`另外有 ${p.ignored.length} 筆（${money(S(p.ignored))}）是以前按過忽略、刪掉或清除的。\n\n・「確定」＝這些也一起連進來\n・「取消」＝維持忽略`)) state.prRevive=[...new Set([...(state.prRevive||[]),...p.ignored.map(x=>x.base)])];
   try{ localStorage.setItem('pinyou_snap_'+today(), JSON.stringify(packData())); }catch(e){}
   state.prAuto=true; state.prAutoAt=Date.now(); prFound=null; save(); prRunLink(); checkPayrollCosts(false); render();
 }
 function prLinkCardHtml(){
   const btn='<button class="act" id="lk-now">立即核對</button>';
-  if(!prAutoOn()) return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🔗 跟 PAYROLL 連動（未開啟）</h2><button class="btn" id="lk-on">開啟連動…</button></div><p class="sub" style="margin:6px 0 0">開啟後，PAYROLL 的案場成本、品佑代支出、已收款的請款單會自動變成這裡的支出，那邊改金額、刪除或取消收款，這裡也跟著變。開啟前會先告訴你會新增幾筆。</p></div>`;
+  if(!prAutoOn()) return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🔗 跟 PAYROLL 連動（未開啟）</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${prOldRows().length?'<button class="btn" id="lk-fresh">清掉舊的，重新連動…</button><button class="act" id="lk-on">保留舊的，開啟連動…</button>':'<button class="btn" id="lk-on">開啟連動…</button>'}</div></div><p class="sub" style="margin:6px 0 0">開啟後，PAYROLL 的案場成本、品佑代支出、已收款的請款單會自動變成這裡的支出，那邊改金額、刪除或取消收款，這裡也跟著變。開啟前會先告訴你會新增幾筆。</p></div>`;
   const p=prPlan||{review:[],unmapped:{},old:{}}, un=Object.values(p.unmapped), old=Object.entries(p.old);
   const opts=`<option value="">選案場…</option><option value="-">不用連</option><option value="__held__">他們做外面的（只記代收）</option>`+(state.projects||[]).map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
-  return `<div class="card" style="border-left:3px solid #2563eb"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🔗 跟 PAYROLL 連動（已開啟） <span class="sub" style="font-weight:400">${esc(prLinkMsg)}</span></h2><div style="display:flex;gap:8px">${btn}<button class="act" id="lk-off">關閉連動</button></div></div>
+  return `<div class="card" style="border-left:3px solid #2563eb"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🔗 跟 PAYROLL 連動（已開啟） <span class="sub" style="font-weight:400">${esc(prLinkMsg)}</span></h2><div style="display:flex;gap:8px">${btn}<button class="act" id="lk-fresh">清掉重連…</button><button class="act" id="lk-off">關閉連動</button></div></div>
     ${un.length?`<div style="font-size:13px;font-weight:700;margin:10px 0 4px">這 ${un.length} 個 PAYROLL 案場還沒配對（選一次就好）</div>${un.map(u=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)"><span><b>${esc(u.name)}</b>　<span class="sub">${u.n} 筆・${money(u.sum)}</span></span><select data-lkmap="${esc(u.sid+'|'+u.name)}" style="max-width:230px">${opts}</select></div>`).join('')}`:''}
     ${old.length?`<div style="font-size:13px;font-weight:700;margin:12px 0 4px">以前整筆帶過發包款的案場</div><p class="sub" style="margin:0 0 4px">換成一張一張對應請款單，之後才會自動更新。沒換之前，這個案場的請款不會連過來，免得重複。</p>${old.map(([k,o])=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><span><b>${esc(k)}</b><br>以前帶的 ${o.rows.length} 筆 ${money(o.sum)}　→　PAYROLL 已收款 ${o.bills} 張 ${money(o.billSum)}</span>${o.bills?`<button class="act on" data-lkold="${esc(k)}">換成一張一張</button>`:'<span class="sub">PAYROLL 目前沒有已收款的單</span>'}</div>`).join('')}`:''}
     ${p.review.length?`<div style="font-size:13px;font-weight:700;margin:12px 0 4px">以前帶過、現在兩邊不一樣（${p.review.length} 筆，請選一邊）</div>${p.review.map((r,i)=>`<div style="padding:8px 0;border-bottom:1px solid var(--line);font-size:13px"><div><b>${esc(r.row.site||'')}</b>　${esc(r.row.item||r.row.note||'')}　${esc(r.row.date||'')}</div><div>這裡 ${money(r.row.amount)}　｜　PAYROLL ${r.gone?'已刪除':money(r.it.amount)}</div><div style="display:flex;gap:8px;margin-top:4px"><button class="act on" data-lkrev="${i}::src">${r.gone?'這裡也刪除':'照 PAYROLL 的'}</button><button class="act" data-lkrev="${i}::keep">保留這裡的</button></div></div>`).join('')}`:''}</div>`;
@@ -1876,6 +1916,7 @@ function prLinkCardHtml(){
 function bindPrLink(){
   const on=(id,f)=>{ const el=document.getElementById(id); if(el) el.onclick=f; };
   on('lk-on',prEnableLink);
+  on('lk-fresh',prFreshLink);
   on('lk-now',()=>{ if(!prSyncReady()){ alert('請等右上角顯示「已同步」再核對。'); return; } prLinkMsg='核對中…'; render(); checkPayrollCosts(false).then(()=>render()); });
   on('lk-off',()=>{ if(!confirm('關閉連動？\n\n已經連進來的支出會留著，之後 PAYROLL 的變動不會再過來。')) return; state.prAuto=false; state.prAutoAt=Date.now(); save(); });
   document.querySelectorAll('[data-lkmap]').forEach(sel=>sel.onchange=()=>{ if(!sel.value) return; const u=prPlan.unmapped[sel.dataset.lkmap];
@@ -1895,9 +1936,13 @@ const prLockMsg='這筆是 PAYROLL 連過來的。\n\n日期、案場、項目�
 // 刪除連動的紀錄：請款單不給在這裡刪；其他的刪了就不再連
 function prDelOk(x,msg){
   if(isPrLinked(x)&&/^bill-/.test(String(x.payrollLedgerId||''))){ alert('這筆是 PAYROLL 的請款單連過來的。\n\n要移除請到 PAYROLL 把那張單改成「未收款」或刪除，這裡會自動移除。'); return false; }
-  return confirm(isPrLinked(x)?'這筆是 PAYROLL 連過來的。\n\n只會從這裡移除、之後不再連，PAYROLL 那筆不會刪。確定？':msg);
+  if(!confirm(isPrLinked(x)?'這筆是 PAYROLL 連過來的。\n\n只會從這裡移除、之後不再連，PAYROLL 那筆不會刪。確定？':msg)) return false;
+  if(isPrLinked(x)) state.deletedIds=[...new Set([...(state.deletedIds||[]),String(x.id).split('~')[0]+'~x'])];
+  return true;
 }
 function prAddExpense(f){
+  // 重新連動清掉過的舊編號有刪除記號，沿用會在同步時被別台刪掉，改用新編號
+  if((state.prRevive||[]).includes(f.eid)) f={...f,eid:linkFreeId(f.eid,new Set(state.deletedIds||[]))};
   const c=f.c, isPark=f.src==='park', isEarned=f.src==='earned', isCost=f.src==='cost';
   if((isEarned||isCost) && !f.site) return false; // 沒指定要算到哪個案場就先不帶
   // 他們做外面公司的：品佑沒收入也沒成本，只是幫忙收著 → 記成代收（收入、不進損益）
