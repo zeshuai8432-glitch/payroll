@@ -528,8 +528,8 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29p-costcol';
-let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
+const APP_VERSION = 'v2026.12.29q-payout';
+let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', fundA:'', fundB:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
 let dirtyOther=false; // 未上傳的變更中是否含「標記以外」的修改（決定衝突時能否自動合併）
@@ -1184,7 +1184,7 @@ function migrateDealIncomeNote(){
 }
 function applyData(d){
   if(!d) return;
-  state.employees=d.employees||[]; state.sites=d.sites||[]; state.attendance=d.attendance||[]; state.adjustments=d.adjustments||[]; state.loans=d.loans||[]; state.tools=d.tools||[]; state.locations=d.locations||[]; state.assets=d.assets||[]; state.advances=d.advances||[]; state.accounts=d.accounts||[]; state.ledger=d.ledger||[]; state.deals=d.deals||[]; state.billings=d.billings||[]; state.measurements=d.measurements||[]; state.contracts=d.contracts||{}; state.costs=d.costs||[]; state.textMemory=d.textMemory||{clients:[],companies:[]}; state.parkAccId=d.parkAccId||''; state.oweBonus=d.oweBonus||{}; state.minFund=(d.minFund!==undefined?d.minFund:''); state.shareholderTx=d.shareholderTx||[]; state.myCompanies=d.myCompanies||[]; state.payrollSnapshots=d.payrollSnapshots||[]; state.yearIncomeAdj=d.yearIncomeAdj||[]; state.deletedIds=dropDerivedTombs(d.deletedIds); state.settingsAt={...(d.settingsAt||{})}; state.pyAuto=d.pyAuto||''; state.pySiteMap=d.pySiteMap||{}; state.pyRevive=d.pyRevive||[]; state.reDel=d.reDel||{}; if(d.resurrected&&Array.isArray(d.resurrected.ids)) state.resurrected={ids:d.resurrected.ids,at:Number(d.resurrected.at)||0}; else if(!state.resurrected) state.resurrected={ids:[],at:0};
+  state.employees=d.employees||[]; state.sites=d.sites||[]; state.attendance=d.attendance||[]; state.adjustments=d.adjustments||[]; state.loans=d.loans||[]; state.tools=d.tools||[]; state.locations=d.locations||[]; state.assets=d.assets||[]; state.advances=d.advances||[]; state.accounts=d.accounts||[]; state.ledger=d.ledger||[]; state.deals=d.deals||[]; state.billings=d.billings||[]; state.measurements=d.measurements||[]; state.contracts=d.contracts||{}; state.costs=d.costs||[]; state.textMemory=d.textMemory||{clients:[],companies:[]}; state.parkAccId=d.parkAccId||''; state.oweBonus=d.oweBonus||{}; state.minFund=(d.minFund!==undefined?d.minFund:''); state.shareholderTx=d.shareholderTx||[]; state.myCompanies=d.myCompanies||[]; state.payrollSnapshots=d.payrollSnapshots||[]; state.yearIncomeAdj=d.yearIncomeAdj||[]; state.deletedIds=dropDerivedTombs(d.deletedIds); state.settingsAt={...(d.settingsAt||{})}; state.pyAuto=d.pyAuto||''; state.fundA=d.fundA||''; state.fundB=d.fundB||''; state.pySiteMap=d.pySiteMap||{}; state.pyRevive=d.pyRevive||[]; state.reDel=d.reDel||{}; if(d.resurrected&&Array.isArray(d.resurrected.ids)) state.resurrected={ids:d.resurrected.ids,at:Number(d.resurrected.at)||0}; else if(!state.resurrected) state.resurrected={ids:[],at:0};
   migrateDealIncomeNote(); // 舊的「分潤進帳」摘要改成「請款進帳」
   state.employees.forEach(e=>{ if(e.active===undefined) e.active=true; });
   state.sites.forEach(s=>{
@@ -1221,7 +1221,7 @@ function packData(){
     const driveUrls=(urls||[]).filter(u=>typeof u==='string'&&u.startsWith('http'));
     if(driveUrls.length) photosSync[id]=driveUrls;
   });
-  return {reDel:state.reDel||{},employees:state.employees,sites:state.sites,attendance:state.attendance,adjustments:state.adjustments,loans:state.loans,tools:state.tools,locations:state.locations,assets:state.assets,advances:state.advances,accounts:state.accounts,ledger:state.ledger,deals:state.deals,billings:state.billings,measurements:state.measurements,contracts:state.contracts,costs:state.costs,textMemory:state.textMemory,parkAccId:state.parkAccId,oweBonus:state.oweBonus,minFund:state.minFund,shareholderTx:state.shareholderTx,myCompanies:state.myCompanies||[],payrollSnapshots:state.payrollSnapshots,yearIncomeAdj:state.yearIncomeAdj||[],resurrected:state.resurrected||{ids:[],at:0},billingPhotos:photosSync,billingPhotosDeleted:billingPhotosDeleted,deletedIds:state.deletedIds||[],settingsAt:state.settingsAt||{},pyAuto:state.pyAuto||'',pySiteMap:state.pySiteMap||{},pyRevive:state.pyRevive||[],savedAt:Date.now()};
+  return {reDel:state.reDel||{},fundA:state.fundA||'',fundB:state.fundB||'',employees:state.employees,sites:state.sites,attendance:state.attendance,adjustments:state.adjustments,loans:state.loans,tools:state.tools,locations:state.locations,assets:state.assets,advances:state.advances,accounts:state.accounts,ledger:state.ledger,deals:state.deals,billings:state.billings,measurements:state.measurements,contracts:state.contracts,costs:state.costs,textMemory:state.textMemory,parkAccId:state.parkAccId,oweBonus:state.oweBonus,minFund:state.minFund,shareholderTx:state.shareholderTx,myCompanies:state.myCompanies||[],payrollSnapshots:state.payrollSnapshots,yearIncomeAdj:state.yearIncomeAdj||[],resurrected:state.resurrected||{ids:[],at:0},billingPhotos:photosSync,billingPhotosDeleted:billingPhotosDeleted,deletedIds:state.deletedIds||[],settingsAt:state.settingsAt||{},pyAuto:state.pyAuto||'',pySiteMap:state.pySiteMap||{},pyRevive:state.pyRevive||[],savedAt:Date.now()};
 }
 // 所有以 id 儲存的資料都逐筆合併；自動分潤仍會在合併後重算，手動分潤則能保留下來。
 const MERGE_COLLECTIONS=['employees','sites','attendance','adjustments','loans','tools','locations','assets','advances','accounts','ledger','deals','billings','measurements','costs','payrollSnapshots','yearIncomeAdj','shareholderTx','myCompanies'];
@@ -1230,14 +1230,14 @@ const MERGE_COLLECTIONS=['employees','sites','attendance','adjustments','loans',
 function settingsFlat(d){
   const o={}; if(!d) return o;
   o.minFund=d.minFund===undefined?'':d.minFund; o.parkAccId=d.parkAccId||'';
-  o.pyAuto=d.pyAuto||'';
+  o.pyAuto=d.pyAuto||''; o.fundA=d.fundA||''; o.fundB=d.fundB||'';
   Object.entries(d.pySiteMap||{}).forEach(([k,v])=>{ o['map:'+k]=v; });
   Object.entries(d.oweBonus||{}).forEach(([k,v])=>{ o['owe:'+k]=v; });
   Object.entries(d.contracts||{}).forEach(([k,v])=>{ o['con:'+k]=v; });
   return o;
 }
 function settingsApply(o){
-  state.minFund=o.minFund===undefined?'':o.minFund; state.parkAccId=o.parkAccId||''; state.oweBonus={}; state.contracts={}; state.pyAuto=o.pyAuto||''; state.pySiteMap={};
+  state.minFund=o.minFund===undefined?'':o.minFund; state.parkAccId=o.parkAccId||''; state.oweBonus={}; state.contracts={}; state.pyAuto=o.pyAuto||''; state.fundA=o.fundA||''; state.fundB=o.fundB||''; state.pySiteMap={};
   Object.keys(o).forEach(k=>{ if(o[k]===undefined) return;
     if(k.startsWith('owe:')) state.oweBonus[k.slice(4)]=o[k]; else if(k.startsWith('con:')) state.contracts[k.slice(4)]=o[k]; else if(k.startsWith('map:')) state.pySiteMap[k.slice(4)]=o[k]; });
 }
@@ -4606,6 +4606,7 @@ function bind(){
       if(!confirm('這筆是代墊款入帳產生的，但對應的股東已被刪除或取消股東身分，代墊款頁已看不到「撤銷入帳」鈕（孤兒紀錄）。\n\n直接刪除這筆？')) return;
       state.ledger=state.ledger.filter(x=>x.id!==t.id); saveData(); render(); return;
     }
+    if(t&&t.payoutId){ alert('這筆是「品佑撥款單」一次記帳產生的。請到「品佑帳戶結算」的撥款紀錄按「撤銷這次」，幾個帳戶會一起還原。'); return; }
     if(t&&t.bonusTxId&&state.shareholderTx.some(x=>x.id===t.bonusTxId)){ alert('這筆是「登記獎金已發放」自動記的支出。請到「品佑帳戶結算」的股東往來明細刪除那筆登記，帳戶支出會一起移除。'); return; }
     if(t&&t.shTxId){
       const src=state.shareholderTx.find(x=>x.id===t.shTxId);
@@ -5467,6 +5468,9 @@ function bind(){
     });
     saveData(); render();
   };
+  { const f=(id,k)=>{ const e=document.getElementById(id); if(e) e.onchange=()=>{ const c=fundAccs(); state.fundA=c.a; state.fundB=c.b; state[k]=e.value; saveData(); render(); }; }; f('fund-a','fundA'); f('fund-b','fundB'); }
+  { const g=(id,fn)=>{ const e=document.getElementById(id); if(e) e.onclick=fn; }; g('payout-pdf',payoutPDF); g('payout-done',payoutDone); }
+  document.querySelectorAll('[data-payoutundo]').forEach(b=>b.onclick=()=>payoutUndo(b.dataset.payoutundo));
   const ppaid=document.getElementById('park-bonus-paid');
   if(ppaid) ppaid.onclick=()=>{
     const rows=parkBonusRows().filter(r=>r.pay>0); if(!rows.length) return;
@@ -5659,12 +5663,64 @@ function minusBonusDone(target,total,from,to){
   return Math.max(0,total);
 }
 const shareholderDebt=pid=>state.shareholderTx.filter(t=>t.shId===pid).reduce((s,t)=>s+(t.kind==='borrow'?1:-1)*(Number(t.amount)||0),0);
+// ── 品佑撥款單：公積金分到兩個帳戶（補到餘額一樣多）＋各股東獎金實發 ──
+const fundDone=(from,to)=>state.ledger.reduce((s,t)=>s+(t&&t.fundPay&&t.kind==='out'&&settleInView({settle:t.fundPay},from,to)?Number(t.amount)||0:0),0);
+const fundDue=(book,from,to)=>Math.max(0,Math.max(Math.max(0,Number(state.minFund)||0),Math.round(book))-fundDone(from,to));
+function fundAccs(){
+  const ok=id=>id&&id!==state.parkAccId&&state.accounts.some(a=>a.id===id), by=re=>((state.accounts.find(a=>a.id!==state.parkAccId&&re.test(a.name||''))||{}).id||'');
+  return {a:ok(state.fundA)?state.fundA:by(/東澤/), b:ok(state.fundB)?state.fundB:by(/廣昕/)};
+}
+function payoutPlan(){
+  const {a,b}=fundAccs(), rows=parkBonusRows().filter(r=>r.pay>0); let book=0;
+  state.deals.filter(d=>d.moneyAcc===state.parkAccId&&d.type!=='合作案'&&(!parkFrom||d.date>=parkFrom)&&(!parkTo||d.date<=parkTo)).forEach(d=>{ book+=dealCalc(d).fund; });
+  const due=fundDue(book,parkFrom,parkTo), F=Math.round(Math.max(0,Math.min(accountBalance(state.parkAccId),due)));
+  const ba=a?accountBalance(a):0, bb=b?accountBalance(b):0, A=Math.round(Math.max(0,Math.min(F,(ba+bb+F)/2-ba))), B=F-A, bonus=rows.reduce((s,r)=>s+r.net,0);
+  return {a,b,ba,bb,F,A,B,rows,bonus,total:F+bonus,ready:!!(a&&b&&a!==b)};
+}
+function payoutHtml(){
+  const p=payoutPlan(), opt=sel=>'<option value="">選帳戶…</option>'+state.accounts.filter(x=>x.id!==state.parkAccId).map(x=>`<option value="${x.id}" ${x.id===sel?'selected':''}>${esc(x.name)}</option>`).join('');
+  const hist={}; state.ledger.forEach(t=>{ if(t&&t.payoutId&&t.kind==='out'&&t.accId===state.parkAccId) (hist[t.payoutId]=hist[t.payoutId]||[]).push(t); });
+  const h=Object.entries(hist).sort((x,y)=>(y[1][0].date||'').localeCompare(x[1][0].date||''));
+  return `<div class="card" id="payout-card" style="border-left:3px solid var(--accent)">
+    <div style="font-size:14px;font-weight:600;margin-bottom:6px">品佑撥款單（這次品佑要匯給誰、多少錢）</div>
+    <div class="row" style="align-items:flex-end;margin-bottom:6px"><div class="field"><label>公積金 A 帳戶</label><select id="fund-a">${opt(p.a)}</select></div><div class="field"><label>公積金 B 帳戶</label><select id="fund-b">${opt(p.b)}</select></div></div>
+    ${!p.ready?'<div class="sub">請先選兩個不同的公積金帳戶。</div>':p.total+p.rows.length<=0?'<div class="empty">目前沒有要撥的錢。</div>':`<div class="scroll"><table><thead><tr><th>品佑要匯給</th><th class="num">金額</th><th>說明</th></tr></thead><tbody>
+      ${p.F>0?`<tr><td>公積金 → ${esc(accountName(p.a))}</td><td class="num" style="font-weight:600">${money(p.A)}</td><td class="sub">現在 ${money(p.ba)} → 撥後 ${money(p.ba+p.A)}</td></tr><tr><td>公積金 → ${esc(accountName(p.b))}</td><td class="num" style="font-weight:600">${money(p.B)}</td><td class="sub">現在 ${money(p.bb)} → 撥後 ${money(p.bb+p.B)}</td></tr>`:''}
+      ${p.rows.map(r=>`<tr><td>${esc(r.p.name)} 獎金</td><td class="num" style="font-weight:600">${money(r.net)}</td><td class="sub">${r.deduct?`應發 ${money(r.pay)}，扣借款 ${money(r.deduct)}`:''}${r.short?`　這次少拿 ${money(r.short)}`:''}</td></tr>`).join('')}
+      <tr class="total-row" style="font-weight:700"><td>合計</td><td class="num">${money(p.total)}</td><td></td></tr></tbody></table></div>
+      ${p.F>0&&Math.abs((p.ba+p.A)-(p.bb+p.B))>1?'<div class="sub" style="margin-top:6px">兩個帳戶原本差太多，這次全部撥給比較少的那邊還是補不平。</div>':''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="act" id="payout-pdf" style="border:1px solid var(--accent);border-radius:8px;padding:0 14px;height:38px;color:var(--accent)">🖨 匯出撥款單 PDF</button><button class="btn" id="payout-done">✓ 品佑已匯款，一次記帳…</button></div>`}
+    ${h.length?`<details ${detailAttrs('payout-hist')} style="margin-top:10px"><summary style="cursor:pointer;font-size:13px;color:var(--info)">撥款紀錄（${h.length} 次）</summary>${h.map(([id,l])=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><span><b>${esc(l[0].date||'')}</b>　${l.map(t=>`${esc(t.note||'')} ${money(t.amount)}`).join('、')}</span><button class="act muted" data-payoutundo="${esc(id)}">撤銷這次</button></div>`).join('')}</details>`:''}
+  </div>`;
+}
+function payoutLines(p){ return [...(p.F>0?[[`公積金 → ${accountName(p.a)}`,p.A,''],[`公積金 → ${accountName(p.b)}`,p.B,'']]:[]),...p.rows.map(r=>[`${r.p.name} 獎金`,r.net,r.deduct?`應發 ${money(r.pay)}，扣借款 ${money(r.deduct)}`:''])]; }
+function payoutPDF(){
+  const p=payoutPlan(); if(!p.ready||p.total+p.rows.length<=0) return;
+  printHTML(mdOf(localISODate())+' 品佑撥款單',`<h1>品佑撥款單</h1><p class="sub">列印日：${localISODate()}　期間：${parkFrom||parkTo?`${esc(parkFrom||'最早')} ～ ${esc(parkTo||'最新')}`:'全部期間'}</p><table><thead><tr><th>匯給</th><th class="num">金額</th><th>說明</th></tr></thead><tbody>${payoutLines(p).map(l=>`<tr><td>${esc(l[0])}</td><td class="num">${money(l[1])}</td><td>${esc(l[2])}</td></tr>`).join('')}<tr class="total-row"><td><b>合計</b></td><td class="num"><b>${money(p.total)}</b></td><td></td></tr></tbody></table>`);
+}
+function payoutDone(){
+  const p=payoutPlan(); if(!p.ready||p.total+p.rows.length<=0) return;
+  if(!confirm(`品佑已經匯款了嗎？按「確定」會一次記帳：\n\n${payoutLines(p).map(l=>`・${l[0]}　${money(l[1])}${l[2]?`（${l[2]}）`:''}`).join('\n')}\n合計 ${money(p.total)}\n\n・「${accountName(state.parkAccId)}」記支出\n${p.F>0?'・兩個公積金帳戶記收入\n':''}${p.rows.length?'・獎金登記為已發放，借款一起扣掉\n':''}\n${p.F>0?'如果你已經自己在帳戶記過這次的公積金，請按「取消」，不然會記兩次。\n':''}記錯可以在下面「撥款紀錄」撤銷。`)) return;
+  const pid=uid(), today=localISODate(), rng={from:parkFrom,to:parkTo};
+  if(p.F>0) [[p.a,p.A],[p.b,p.B]].forEach(([acc,amt])=>{ if(amt<=0) return;
+    state.ledger.push({id:uid(),date:today,accId:state.parkAccId,kind:'out',amount:amt,note:`公積金撥到 ${accountName(acc)}`,fundPay:rng,payoutId:pid});
+    state.ledger.push({id:uid(),date:today,accId:acc,kind:'in',amount:amt,note:'品佑撥入公積金',payoutId:pid}); });
+  p.rows.forEach(r=>{ const id=uid();
+    state.shareholderTx.push({id,shId:r.p.id,kind:'repay',date:today,amount:r.deduct,note:`發獎金 ${money(r.pay)}${r.deduct?`（扣預支 ${money(r.deduct)}）`:''}，現金 ${money(r.net)}`,settle:{gross:r.pay,owe:0,...rng},payoutId:pid});
+    state.ledger.push({id:uid(),date:today,accId:state.parkAccId,kind:'out',amount:r.pay,note:`發獎金 ${r.p.name}${r.deduct?`（含預支 ${money(r.deduct)}）`:''}`,bonusTxId:id,payoutId:pid}); });
+  saveData(); render();
+}
+function payoutUndo(id){
+  const l=state.ledger.filter(t=>t.payoutId===id&&t.accId===state.parkAccId); if(!l.length||!confirm(`撤銷 ${l[0].date||''} 這次撥款？\n\n${l.map(t=>`・${t.note}　${money(t.amount)}`).join('\n')}\n\n品佑帳戶、公積金帳戶、獎金登記會一起還原。`)) return;
+  const tx=new Set(state.shareholderTx.filter(t=>t.payoutId===id).map(t=>t.id));
+  state.shareholderTx=state.shareholderTx.filter(t=>!tx.has(t.id)); state.ledger=state.ledger.filter(t=>t.payoutId!==id&&!tx.has(t.bonusTxId)); saveData(); render();
+}
 function parkBonusRows(){
   const from=parkFrom,to=parkTo, partners=state.employees.filter(e=>e.partner);
   const target={}; let fund=0,total=0;
   state.deals.filter(d=>d.moneyAcc===state.parkAccId&&d.type!=='合作案'&&(!from||d.date>=from)&&(!to||d.date<=to)).forEach(d=>{ const c=dealCalc(d); if(d.ownerId) target[d.ownerId]=(target[d.ownerId]||0)+c.bonus; fund+=c.fund; total+=c.bonus; });
   total=minusBonusDone(target,total,from,to);
-  const balance=accountBalance(state.parkAccId), keep=Math.max(Math.max(0,Number(state.minFund)||0),Math.round(fund));
+  const balance=accountBalance(state.parkAccId), keep=fundDue(fund,from,to);
   const avail=Math.max(0,balance-Math.max(0,Math.min(balance,keep)));
   return partners.map(p=>{ const tgt=Math.round(target[p.id]||0);
     const pay=total<=0?0:(avail>=total?tgt:Math.round((target[p.id]||0)*avail/total));
@@ -5683,7 +5739,7 @@ function exportBonusPDF(){
   totalTargetBonus=minusBonusDone(targetBonus,totalTargetBonus,parkFrom,parkTo);
   const balance=accountBalance(state.parkAccId);
   const minFund=Math.max(0, Number(state.minFund)||0);
-  const targetFund=Math.max(minFund, Math.round(bookFund));
+  const targetFund=fundDue(bookFund,parkFrom,parkTo);
   const fundPaid=Math.max(0, Math.min(balance, targetFund));
   const availForBonus=Math.max(0, balance-fundPaid);
   const shDebtOf=pid=>state.shareholderTx.filter(t=>t.shId===pid).reduce((s,t)=>s+(t.kind==='borrow'?1:-1)*(Number(t.amount)||0),0);
@@ -8456,7 +8512,7 @@ function reconSection(key, from, to){
     pd.forEach(d=>{ const c=dealCalc(d); if(d.ownerId) targetBonus[d.ownerId]=(targetBonus[d.ownerId]||0)+c.bonus; bookFund+=c.fund; totalTargetBonus+=c.bonus; });
     totalTargetBonus=minusBonusDone(targetBonus,totalTargetBonus,from,to);
     const balance=accountBalance(state.parkAccId);
-    const targetFund=Math.max(Math.max(0,Number(state.minFund)||0), Math.round(bookFund));
+    const targetFund=fundDue(bookFund,from,to);
     const fundPaid=Math.max(0, Math.min(balance, targetFund));
     const avail=Math.max(0, balance-fundPaid);
     const shDebtOf=pid=>state.shareholderTx.filter(t=>t.shId===pid).reduce((a,t)=>a+(t.kind==='borrow'?1:-1)*(Number(t.amount)||0),0);
@@ -8677,7 +8733,7 @@ function viewParkAcc(){
 
   // 公積金「該留」＝ max(你設定的至少留, 帳面該進的公積金)
   const minFund=Math.max(0, Number(state.minFund)||0);
-  const targetFund=Math.max(minFund, Math.round(bookFund));
+  const targetFund=fundDue(bookFund,parkFrom,parkTo);
   // 分配：公積金先填「該留」，剩下分獎金（不夠照各人應拿比例分）
   const fundPaid=Math.max(0, Math.min(balance, targetFund));
   let availForBonus=Math.max(0, balance-fundPaid);
@@ -8743,7 +8799,8 @@ function viewParkAcc(){
         ${vhead('② 公積金該留多少','b')}
         ${vline('帳面該進公積金',money(Math.round(bookFund)))}
         ${vline('你設定至少留',money(minFund))}
-        ${vline('＝ 取大的（該留）',money(targetFund),{strong:true})}
+        ${fundDone(parkFrom,parkTo)?vline('− 已經撥到公積金帳戶',money(fundDone(parkFrom,parkTo))):''}
+        ${vline('＝ 該留',money(targetFund),{strong:true})}
         ${vline('實際填入（不超過餘額）',money(fundPaid),{strong:true})}
         ${fundShort>0?vline('連該留都還差',money(fundShort),{color:'var(--danger)'}):''}
         ${vhead('③ 獎金可發','c')}
@@ -8821,8 +8878,9 @@ function viewParkAcc(){
       ${partners.some(p=>(bonusPaid[p.id]||0)>0)?`<button class="btn" id="park-bonus-paid">✓ 登記這次獎金已發放</button>`:''}
     </div>
     ${otherSettle?`<div style="background:var(--warn-bg);color:var(--warn-ink);border-radius:8px;padding:8px 12px;margin-top:8px;font-size:13px">有 ${otherSettle} 筆獎金登記的期間跟現在選的不一樣，沒有扣進來。請到下方「往來明細」核對，或把起訖日期改成當時的期間。</div>`:''}
-    <p class="sub" style="margin-top:8px"><b>發完錢記得按「登記這次獎金已發放」</b>，預支才會真的沖銷，下次才不會重複扣。公積金 ${money(fundPaid)} 請你自行分配到東澤／廣昕帳戶（讓兩邊平衡）。實際撥款後到「公積金帳戶」記收支。</p>
+    <p class="sub" style="margin-top:8px"><b>發完錢記得按「登記這次獎金已發放」</b>，預支才會真的沖銷，下次才不會重複扣。公積金 ${money(fundPaid)} 要分到哪個帳戶、各多少，看下面的「品佑撥款單」。用撥款單一次記帳的話，這裡就不用再按。</p>
   </div>
+  ${payoutHtml()}
   <div class="card">
     <div style="font-size:14px;font-weight:600;margin-bottom:6px">累計欠獎金（跨年）</div>
     <p class="sub" style="margin:0 0 8px">系統幫你記著每人被欠多少，一直累加。下一年你看公司帳況決定補多少——帳健康就補、不夠就繼續欠。按「補發」輸入補的金額，會從欠額扣掉。</p>
@@ -8846,7 +8904,7 @@ function exportParkVerify(){
   const grossBonus=totalTargetBonus; totalTargetBonus=minusBonusDone(targetBonus,totalTargetBonus,parkFrom,parkTo);
   const balance=accountBalance(state.parkAccId);
   const minFund=Math.max(0,Number(state.minFund)||0);
-  const targetFund=Math.max(minFund,Math.round(bookFund));
+  const targetFund=fundDue(bookFund,parkFrom,parkTo);
   const fundPaid=Math.max(0,Math.min(balance,targetFund));
   const avail=Math.max(0,balance-fundPaid);
   const parkAcc=state.accounts.find(a=>a.id===state.parkAccId);
@@ -8861,7 +8919,7 @@ function exportParkVerify(){
     secs+=`<h2>① 品佑帳戶餘額</h2><table>${row('期初',money(op))}${row('＋ 收入合計',money(parkIn))}${inTx.map(t=>row('　'+esc(t.date||'')+' '+esc(t.note||''),money(t.amount))).join('')}${row('− 支出合計',money(parkOut))}${outTx.map(t=>row('　'+esc(t.date||'')+' '+esc(t.note||''),money(t.amount))).join('')}${row('<b>＝ 餘額</b>','<b>'+money(balance)+'</b>')}</table>`;
   }
   if(parkVerifySel.b!==false){
-    secs+=`<h2>② 公積金該留多少</h2><table>${row('帳面該進公積金',money(Math.round(bookFund)))}${row('你設定至少留',money(minFund))}${row('＝ 取大的（該留）',money(targetFund))}${row('<b>實際填入</b>','<b>'+money(fundPaid)+'</b>')}</table>`;
+    secs+=`<h2>② 公積金該留多少</h2><table>${row('帳面該進公積金',money(Math.round(bookFund)))}${row('你設定至少留',money(minFund))}${fundDone(parkFrom,parkTo)?row('− 已經撥到公積金帳戶',money(fundDone(parkFrom,parkTo))):''}${row('＝ 該留',money(targetFund))}${row('<b>實際填入</b>','<b>'+money(fundPaid)+'</b>')}</table>`;
   }
   if(parkVerifySel.c!==false){
     secs+=`<h2>③ 獎金可發</h2><table>${row('餘額',money(balance))}${row('− 公積金',money(fundPaid))}${row('<b>＝ 可發獎金</b>','<b>'+money(avail)+'</b>')}</table>`;
