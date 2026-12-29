@@ -528,7 +528,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.29l-unpair';
+const APP_VERSION = 'v2026.12.29m-pypaid';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -1659,8 +1659,7 @@ function pyApplyPlan(p){
   p.adopt.forEach(({c,x})=>pyAdopt(c,x));
   p.add.forEach(({e,it,snap,sid,id})=>{
     const pj=((pyDoc&&pyDoc.projects)||[]).find(x=>x&&String(x.name||'').trim()===String(e.site||'').trim()); if(pj&&!state.pySiteMap['p:'+pj.id]) state.pySiteMap['p:'+pj.id]=sid; // 記案場編號，之後改名也認得
-    const payer=String(e.account||'').includes('東澤')?'dz':(String(e.account||'').includes('廣昕')?'gx':'py');
-    state.costs.push({id,siteId:sid,...it,payer,note:[String(e.note||'').trim(),String(e.method||'').trim()].filter(Boolean).join('｜'),pinyouId:e.id,lk:snap,lkSite:1});
+    state.costs.push({id,siteId:sid,...it,payer:'py',pyAcc:1,note:[pyAccNote(e),String(e.note||'').trim(),String(e.method||'').trim()].filter(Boolean).join('｜'),pinyouId:e.id,lk:snap,lkSite:1});
   });
   if(p.rm.length) pyRemoveCosts(p.rm);
   const n=p.mark.length+p.upd.length+p.add.length+p.rm.length+p.adopt.length;
@@ -1675,8 +1674,18 @@ function pyUnpair(dd){
   if(back.length){ state.pyRevive=[...new Set([...(state.pyRevive||[]),...back])]; resyncAllSiteDeals(); saveData(); }
   return back.length;
 }
+// 品佑帳本記的就是品佑的支出：用東澤／廣昕的帳號匯出去，也不是「我們先付、等報銷」。只在備註寫用哪個帳號
+const pyAccNote=e=>/東澤|廣昕/.test(String(e.account||''))?`用${String(e.account).trim()}帳號匯出`:'';
+// 以前抓進來被當成待報銷的改回品佑付。pyAcc＝已處理過，之後使用者自己改「誰支付」就不再動；已按報銷的不動（取消後才會改）
+function pyFixPayer(dd){
+  const by={}; (dd.expenses||[]).forEach(e=>{ if(e) by[e.id]=e; }); let n=0;
+  (state.costs||[]).forEach(c=>{ if(!c||!c.pinyouId||c.pyAcc||c.reimbursed||!/^py-/.test(String(c.id))) return; const e=by[c.pinyouId]; if(!e) return;
+    if(c.payer==='dz'||c.payer==='gx'){ c.payer='py'; const t=pyAccNote(e); if(t&&!String(c.note||'').includes(t)) c.note=[t,String(c.note||'').trim()].filter(Boolean).join('｜'); c.pyAcc=1; n++; } });
+  if(n){ resyncAllSiteDeals(); saveData(); } return n;
+}
 function pyRunLink(){
   if(!pyDoc) return;
+  pyFixPayer(pyDoc);
   pyUnpair(pyDoc);
   const p=pyBuildPlan(pyDoc); pyPlan=p; pyApplyPlan(p); pyPlan=pyBuildPlan(pyDoc);
   const t=new Date(); pyLinkMsg=`${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')} 已核對`+((p.add.length||p.upd.length||p.rm.length||p.adopt.length)?`：${p.adopt.length?`接上 ${p.adopt.length}、`:''}新增 ${p.add.length}、更新 ${p.upd.length}、移除 ${p.rm.length}`:'，沒有變動');
@@ -1706,7 +1715,7 @@ async function pyFreshLink(){
   if(p.manual.length) dropM=confirm(`你們手動記「品佑付的」，品佑帳本找不到的有 ${p.manual.length} 筆，共 ${money(S(p.manual))}：\n${p.manual.slice().sort((a,b)=>b.amount-a.amount).slice(0,8).map(c=>`・${siteName(c.siteId)}　${c.date||''}　${c.item||''}　${money(c.amount)}`).join('\n')}${p.manual.length>8?'\n・…':''}\n\n・「確定」＝刪掉，全部照品佑的\n・「取消」＝先留著，開啟後會列出來一筆一筆看（不確定就選這個）`);
   if(!await freshBackup('PAYROLL')){ alert('備份沒有存成功，所以沒有動任何資料。\n\n請按「匯出備份」，再截圖給我。'); return; }
   if(state.costs!==c0){ alert('剛剛資料有更新，請再按一次。'); return; }
-  const payer={}; old.forEach(c=>{ if(c.pinyouId&&c.payer) payer[c.pinyouId]=c.payer; });
+  const payer={}; old.forEach(c=>{ if(c.pinyouId&&c.payer&&(c.pyAcc||!/^py-/.test(String(c.id)))) payer[c.pinyouId]=c.payer; });
   pyRemoveCosts(dropM?[...old,...p.manual]:old); state.pySiteMap=pyKeepPay(m0); state.pyRevive=r2; state.pyAuto='1'; pyFound=[]; pySkippedNoMatch=0; saveData(); pyRunLink();
   let n=0; state.costs.forEach(c=>{ const v=c.pinyouId&&payer[c.pinyouId]; if(v&&v!==c.payer&&!c.reimbursed){ c.payer=v; n++; } }); if(n) saveData(); // 你改過的「誰支付」留著
   render();
@@ -1756,10 +1765,9 @@ function bindPyLink(){
 }
 function pyAddCost(f){
   const e=f.e;
-  const payer=String(e.account||'').includes('東澤')?'dz':(String(e.account||'').includes('廣昕')?'gx':'py');
   state.deletedIds=(state.deletedIds||[]).filter(x=>x!==f.cid);
-  const note=[String(e.note||'').trim(), String(e.method||'').trim()].filter(Boolean).join('｜');
-  state.costs.push({id:f.cid, siteId:f.siteId, date:e.date||'', item:String(e.item||'品佑支出'), amount:Number(e.amount)||0, payer, note, pinyouId:e.id});
+  const note=[pyAccNote(e), String(e.note||'').trim(), String(e.method||'').trim()].filter(Boolean).join('｜');
+  state.costs.push({id:f.cid, siteId:f.siteId, date:e.date||'', item:String(e.item||'品佑支出'), amount:Number(e.amount)||0, payer:'py', pyAcc:1, note, pinyouId:e.id});
 }
 // 檢查本機救援快照（合併雲端前自動留存的 pm_lost_local_v1）
 async function rescueFromLocalSnapshot(){
