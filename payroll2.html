@@ -302,7 +302,8 @@
 
   /* ── 列印用浮層 ── */
   #print-overlay { position: fixed; inset: 0; background: #fff; z-index: 9999; overflow: auto; padding: 24px; }
-  #print-overlay .pbar { position: sticky; top: 0; background: #fff; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line2); display: flex; gap: 10px; justify-content: flex-end; }
+  #print-overlay .pbar { position: sticky; top: 0; background: #fff; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line2); display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+  #print-overlay .pbar button { white-space: nowrap; }
   #print-overlay .pdoc { max-width: 800px; margin: 0 auto; color: #1f2421; }
   #print-overlay h1 { font-size: 18px; margin: 0 0 2px; }
   #print-overlay .meta { font-size: 12px; color: #555; margin-bottom: 16px; }
@@ -547,7 +548,7 @@ function rememberDeletedPhoto(id,url){
   state.billingPhotoDeleted=state.billingPhotoDeleted||{};
   state.billingPhotoDeleted[id]=[...new Set([...(state.billingPhotoDeleted[id]||[]),url])];
 }
-const APP_VERSION = 'vB2026.12.29h-emplist'; // 版本號顯示在右上角，方便確認拿到新版
+const APP_VERSION = 'vB2026.12.30a-excel'; // 版本號顯示在右上角，方便確認拿到新版
 // 本地時區的今天（yyyy-mm-dd）。toISOString 是 UTC，台灣早上 8 點前會差一天
 function localISODate(d=new Date()){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 // 單價可打算式（例：1200*1.1）
@@ -2731,7 +2732,7 @@ function viewBillingReq(){
         <td class="num">${money(billingAmount(b))}</td>
         <td><button class="act ${b.settled?'':'muted'}" data-togglesettle="${b.id}">${b.settled?'已收款':'未收款'}</button></td>
       </tr>
-      <tr><td colspan="5" style="border-top:0;padding-top:0"><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="act" data-docedit="${b.id}">改</button> <button class="act" data-doccopy="${b.id}">複製</button> <button class="act" data-billprint="${b.id}" style="border:1px solid var(--accent);border-radius:8px;padding:0 12px;color:var(--accent);font-weight:600">匯出 PDF</button> <button class="act danger" data-delbill="${b.id}">刪</button></div></td></tr>`).join('');
+      <tr><td colspan="5" style="border-top:0;padding-top:0"><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="act" data-docedit="${b.id}">改</button> <button class="act" data-doccopy="${b.id}">複製</button> <button class="act" data-billprint="${b.id}" style="border:1px solid var(--accent);border-radius:8px;padding:0 12px;color:var(--accent);font-weight:600">匯出 PDF</button> <button class="act" data-billxlsx="${b.id}" style="border:1px solid #15803d;border-radius:8px;padding:0 12px;color:#15803d;font-weight:600">匯出 Excel</button> <button class="act danger" data-delbill="${b.id}">刪</button></div></td></tr>`).join('');
     return `<details class="card" open><summary>${esc(name)}<span style="margin-left:auto;font-size:16px;font-weight:700">${money(groups[name].reduce((s,b)=>s+billingAmount(b),0))}</span></summary><div class="card-body"><div class="scroll"><table><thead><tr><th>日期</th><th>說明</th><th>業主</th><th class="num">金額</th><th>收款</th></tr></thead><tbody>${rows}</tbody></table></div><button class="act" data-batch-add="${esc(name)}" data-batch-type="請款單" style="margin-top:8px">匯出此案場全部請款單</button></div></details>`;
   }).join('');
   return `<div class="metrics">
@@ -2756,7 +2757,7 @@ function viewBillingAdd(){
         <td class="num">${money(billingAmount(b))}</td>
         <td><button class="act ${b.settled?'':'muted'}" data-togglesettle="${b.id}">${b.settled?'已收款':'未收款'}</button></td>
       </tr>
-      <tr><td colspan="5" style="border-top:0;padding-top:0"><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="act" data-doccopy="${b.id}">複製</button> <button class="act" data-docedit="${b.id}">改</button> <button class="act" data-billprint="${b.id}" style="border:1px solid var(--accent);border-radius:8px;padding:0 12px;color:var(--accent);font-weight:600">匯出 PDF</button> <button class="act" data-billsign="${b.id}">${billingSigs[b.id]?'已簽':'簽名'}</button> <button class="act" data-photoup="${b.id}">照片</button> <button class="act danger" data-delbill="${b.id}">刪</button></div></td></tr>`;
+      <tr><td colspan="5" style="border-top:0;padding-top:0"><div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><button class="act" data-doccopy="${b.id}">複製</button> <button class="act" data-docedit="${b.id}">改</button> <button class="act" data-billprint="${b.id}" style="border:1px solid var(--accent);border-radius:8px;padding:0 12px;color:var(--accent);font-weight:600">匯出 PDF</button> <button class="act" data-billxlsx="${b.id}" style="border:1px solid #15803d;border-radius:8px;padding:0 12px;color:#15803d;font-weight:600">匯出 Excel</button> <button class="act" data-billsign="${b.id}">${billingSigs[b.id]?'已簽':'簽名'}</button> <button class="act" data-photoup="${b.id}">照片</button> <button class="act danger" data-delbill="${b.id}">刪</button></div></td></tr>`;
     }).join('');
     return `<details class="card" open><summary>${esc(name)}<span style="margin-left:auto;font-size:16px;font-weight:700">${money(groups[name].reduce((s,b)=>s+billingAmount(b),0))}</span></summary><div class="card-body"><div class="scroll"><table><thead><tr><th>日期</th><th>追加項目</th><th>業主</th><th class="num">金額</th><th>收款</th></tr></thead><tbody>${rows}</tbody></table></div><button class="act" data-batch-add="${esc(name)}" data-batch-type="追加單" style="margin-top:8px">匯出此案場全部追加單</button></div></details>`;
   }).join('');
@@ -3042,7 +3043,7 @@ function viewQuotes(){
         ${bills.length?`<span class="tag" style="background:#e3efe9;color:var(--accent)">已轉請款單${bills[0].no?' '+esc(bills[0].no):''}${bills.length>1?` 等 ${bills.length} 張`:''}</span>`:''}</div>
       <div style="font-weight:600;margin-top:3px">${[d.client,d.site].filter(Boolean).map(esc).join('・')||'（沒填客戶）'}</div>
       <div class="sub" style="margin:2px 0 0">${esc(d.note||'')}　${docLinesMeta(d)}</div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px"><button class="act" data-qbill="${d.id}">轉成請款單</button><button class="act" data-qcopy="${d.id}">複製</button><button class="act" data-qedit="${d.id}">改</button><button class="act" data-qprint="${d.id}" style="${B}">匯出 PDF</button><button class="act danger" data-qdel="${d.id}">刪</button></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-top:6px"><button class="act" data-qbill="${d.id}">轉成請款單</button><button class="act" data-qcopy="${d.id}">複製</button><button class="act" data-qedit="${d.id}">改</button><button class="act" data-qprint="${d.id}" style="${B}">匯出 PDF</button><button class="act" data-billxlsx="${d.id}" style="border:1px solid #15803d;border-radius:8px;padding:0 12px;color:#15803d;font-weight:600">匯出 Excel</button><button class="act danger" data-qdel="${d.id}">刪</button></div>
     </div>`; }).join('');
   return `${docEntryHtml('報價單')}<div class="card"><div style="font-size:14px;font-weight:600">報價單（${list.length}）</div>
     <p class="sub" style="margin:4px 0 0">報價不會算進請款和案場金額；成交後按「轉成請款單」，品項會整張帶過去。</p>${rows||'<div class="empty">還沒有報價單。</div>'}</div>`;
@@ -3056,6 +3057,7 @@ function bindDocs(){
   on('[data-qedit]',b=>{ const x=qt(b.dataset.qedit); if(x) docOpen(docFrom(x)); });
   on('[data-qcopy]',b=>{ const x=qt(b.dataset.qcopy); if(x) docOpen(docCopy(x)); });
   on('[data-qbill]',b=>quoteToBill(b.dataset.qbill));
+  on('[data-billxlsx]',b=>exportDocsXlsx([b.dataset.billxlsx]));
   on('[data-qprint]',b=>printQuote(b.dataset.qprint));
   on('[data-qdel]',b=>{ const x=qt(b.dataset.qdel); if(!x||!confirm(`刪除報價單 ${x.no||''}？\n已經轉出去的請款單不會受影響。`)) return; state.quotes=state.quotes.filter(y=>y.id!==x.id); if(docEd&&docEd.id===x.id) docEd=null; saveData(); render(); });
   if(!docEd||!document.getElementById('doc-editor')) return;
@@ -3095,7 +3097,7 @@ const docTotalRows=(taxMode,pct,t,extra)=>isTaxed({taxMode})
   ?`<tr><td>未稅小計</td><td>${money(t.net)}</td></tr><tr><td>營業稅${pct!==''?' '+pct+'%':''}</td><td>${money(t.tax)}</td></tr><tr class="grand"><td>總計（含稅）${extra||''}</td><td>${money(t.total)}</td></tr>`
   :`<tr class="grand"><td>總計${taxMode==='none'?'（未稅）':''}${extra||''}</td><td>${money(t.net)}</td></tr>`;
 // o：{badge,client,collapse,amt,rowsAfter,middle,sign}
-function docSheetHtml(b,o){
+function docSheetData(b,o){
   o=o||{};
   const type=b.docType||'請款單', co=issuerOf(b), t=billTotals(b,o.amt), inc=b.taxMode==='inclusive', br=s=>esc(s).replace(/\n/g,'<br>');
   const disp=inc?t.total:t.net, own=hasLines(b), rk=String(b.remark||'').trim();
@@ -3105,6 +3107,12 @@ function docSheetHtml(b,o){
     :[{item:b.note||type,unit:b.unit||(known?'式':''),qty:known?docNum(b.qty):null,rooms:docNum(b.rooms)||1,price:known?docNum(b.unitPrice):null,priceExpr:b.priceExpr||'',amt:disp,remark:rk}];
   const rooms=ls.some(l=>lineRm(l)>1), rem=ls.some(l=>String(l.remark||'').trim()), tl=inc?'（含稅）':'';
   const title=own&&!b.noteAuto&&!o.collapse&&b.note&&!(b.lines.length===1&&b.lines[0].item===b.note)?b.note:'';
+  return {type,co,t,inc,br,disp,own,rk,ls,rooms,rem,tl,title};
+}
+function docSheetHtml(b,o){
+  o=o||{};
+  if(_docCap) _docCap.push([b,o]);
+  const {type,co,t,br,own,rk,ls,rooms,rem,tl,title}=docSheetData(b,o);
   return `<div class="billdoc">
     <div class="dh">
       <div><div class="dh-co">${esc(co.name||'')}</div>
@@ -3124,9 +3132,141 @@ function docSheetHtml(b,o){
     ${o.sign||`<div class="sign"><div class="sigcell"><div class="sigbox">${o.sig||''}</div><div class="siglabel">客戶簽章</div></div><div class="sigcell"><div class="sigbox"></div><div class="siglabel">${esc(co.name||'')}　（簽章）</div></div></div>`}
   </div>`;
 }
+// ================= 匯出 Excel（.xlsx，不用外掛）=================
+// 內容直接沿用匯出 PDF 那一份資料（_docCap 攔下來），所以業主看到的金額跟 PDF 一樣，內帳分攤不會跑出來
+let _docCap=null;
+const _crcT=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+function zipStore(files){
+  const te=new TextEncoder(), out=[], dir=[]; let off=0;
+  const u=(n,b)=>{ const a=[]; for(let i=0;i<b;i++) a.push((n>>>(8*i))&255); return a; };
+  files.forEach(([name,txt])=>{ const nm=te.encode(name), d=te.encode(txt); let c=0xFFFFFFFF; for(let i=0;i<d.length;i++) c=_crcT[(c^d[i])&255]^(c>>>8); c=(c^0xFFFFFFFF)>>>0;
+    const h=[...u(20,2),...u(0x0800,2),...u(0,2),...u(0,2),...u(0x21,2),...u(c,4),...u(d.length,4),...u(d.length,4),...u(nm.length,2),...u(0,2)];
+    out.push(new Uint8Array([0x50,0x4B,3,4,...h]),nm,d);
+    dir.push(new Uint8Array([0x50,0x4B,1,2,...u(20,2),...h,...u(0,2),...u(0,2),...u(0,2),...u(0,4),...u(off,4)]),nm);
+    off+=30+nm.length+d.length; });
+  const ds=dir.reduce((s,x)=>s+x.length,0);
+  return new Blob([...out,...dir,new Uint8Array([0x50,0x4B,5,6,0,0,0,0,...u(files.length,2),...u(files.length,2),...u(ds,4),...u(off,4),0,0])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+// 樣式編號：0一般 1公司名 2單據名 3灰字 4表頭 5表頭靠右 6格子文字 7格子置中 8數量 9單價 10金額 11合計標題 12合計金額 13總計標題 14總計金額 15粗體 16簽名線 17靠右文字
+const XL_STYLES=(()=>{
+  const f=(sz,b,c)=>`<font>${b?'<b/>':''}<sz val="${sz}"/><color rgb="FF${c}"/><name val="Microsoft JhengHei"/><family val="2"/></font>`;
+  const fonts=[f(11,0,'222222'),f(16,1,'1E3A8A'),f(18,1,'1E3A8A'),f(10,0,'6B7280'),f(11,1,'1E3A8A'),f(11,1,'222222'),f(12,1,'FFFFFF')];
+  const fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>',...['EEF2FF','1E3A8A'].map(c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`)];
+  const sd=(n,st,c)=>`<${n} style="${st}"><color rgb="FF${c}"/></${n}>`, box=sd('left','thin','D1D5DB')+sd('right','thin','D1D5DB')+sd('top','thin','D1D5DB')+sd('bottom','thin','D1D5DB')+'<diagonal/>';
+  const borders=['<border><left/><right/><top/><bottom/><diagonal/></border>',`<border>${box}</border>`,`<border><left/><right/>${sd('top','thin','374151')}<bottom/><diagonal/></border>`];
+  const x=(font,fill,bd,nf,h,wrap)=>`<xf numFmtId="${nf}" fontId="${font}" fillId="${fill}" borderId="${bd}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="center"${wrap?' wrapText="1"':''}/></xf>`;
+  const xf=[x(0,0,0,0,'left',1),x(1,0,0,0,'left'),x(2,0,0,0,'right'),x(3,0,0,0,'left',1),x(4,2,1,0,'left'),x(4,2,1,0,'right'),x(0,0,1,0,'left',1),x(0,0,1,0,'center'),x(0,0,1,164,'right'),x(0,0,1,165,'right'),x(0,0,1,166,'right'),x(0,0,1,0,'right'),x(5,0,1,166,'right'),x(6,3,1,0,'right'),x(6,3,1,166,'right'),x(5,0,0,0,'left',1),x(3,0,2,0,'left',1),x(0,0,0,0,'right')];
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.###"/><numFmt numFmtId="165" formatCode="&quot;$&quot;#,##0.##"/><numFmt numFmtId="166" formatCode="&quot;$&quot;#,##0;\\-&quot;$&quot;#,##0"/></numFmts><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xf.length}">${xf.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+})();
+const xlEsc=s=>esc(String(s==null?'':s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,'').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g,''));
+const xlCol=i=>String.fromCharCode(65+i);
+// sheets：[{name,cols:[寬],rows:[{h,c:[[欄,值,樣式,公式]]}],merges:[]}]
+function buildXlsx(sheets){
+  const ss=[], ix=new Map(), sid=v=>{ if(!ix.has(v)){ ix.set(v,ss.length); ss.push(v); } return ix.get(v); };
+  const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS='http://schemas.openxmlformats.org/', M=NS+'spreadsheetml/2006/main', RL=NS+'officeDocument/2006/relationships';
+  const xml=sheets.map(s=>`${H}<worksheet xmlns="${M}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>${s.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${s.rows.map((r,i)=>`<row r="${i+1}"${r.h?` ht="${r.h}" customHeight="1"`:''}>${r.c.slice().sort((a,b)=>a[0]-b[0]).map(([c,v,st,fx])=>{ const ref=xlCol(c)+(i+1);
+      if(typeof v==='number'&&isFinite(v)) return `<c r="${ref}" s="${st||0}">${fx?`<f>${xlEsc(fx)}</f>`:''}<v>${v}</v></c>`;
+      return v===''||v==null?`<c r="${ref}" s="${st||0}"/>`:`<c r="${ref}" s="${st||0}" t="s"><v>${sid(String(v))}</v></c>`; }).join('')}</row>`).join('')}</sheetData>${s.merges.length?`<mergeCells count="${s.merges.length}">${s.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}<printOptions horizontalCentered="1"/><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>`);
+  const CT='application/vnd.openxmlformats-officedocument.spreadsheetml.';
+  return zipStore([
+    ['[Content_Types].xml',`${H}<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CT}sheet.main+xml"/>${sheets.map((s,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="${CT}worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="${CT}styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="${CT}sharedStrings+xml"/></Types>`],
+    ['_rels/.rels',`${H}<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${RL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',`${H}<workbook xmlns="${M}" xmlns:r="${RL}"><sheets>${sheets.map((s,i)=>`<sheet name="${xlEsc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
+    ['xl/_rels/workbook.xml.rels',`${H}<Relationships xmlns="${NS}package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="${RL}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${RL}/styles" Target="styles.xml"/><Relationship Id="rId${sheets.length+2}" Type="${RL}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`],
+    ['xl/styles.xml',XL_STYLES],
+    ...xml.map((x,i)=>[`xl/worksheets/sheet${i+1}.xml`,x]),
+    ['xl/sharedStrings.xml',`${H}<sst xmlns="${M}" count="${ss.length}" uniqueCount="${ss.length}">${ss.map(v=>`<si><t xml:space="preserve">${xlEsc(v)}</t></si>`).join('')}</sst>`]
+  ]);
+}
+// 一張單 → 一個工作表
+function docXlSheet(b,o){
+  o=o||{};
+  const D=docSheetData(b,o), {type,co,t,inc,ls,rooms,rem,title,rk,own,tl}=D, rows=[], merges=[];
+  const cols=['#','品項','單位','數量',...(rooms?['間數']:[]),'單價'+tl,'小計'+tl,...(rem?['備註']:[])];
+  const cQ=3, cR=rooms?4:-1, cP=rooms?5:4, cA=cP+1, last=cols.length-1, L=xlCol(last), A=xlCol(cA);
+  const push=(c,h)=>{ rows.push({c,h}); return rows.length; };
+  const full=(v,st,h)=>{ const r=push([[0,v,st]],h); merges.push(`A${r}:${L}${r}`); return r; };
+  const lines=(s,w)=>String(s||'').split('\n').reduce((n,x)=>n+Math.max(1,Math.ceil([...x].reduce((k,ch)=>k+(ch.charCodeAt(0)>255?2:1),0)/w)),0);
+  let r=push([[0,co.name||'',1],[cP,type,2]],30); merges.push(`A${r}:${xlCol(cP-1)}${r}`,`${xlCol(cP)}${r}:${L}${r}`);
+  const meta=[co.taxId?'統一編號 '+co.taxId:'',co.addr||'',co.tel?'電話 '+co.tel:''].filter(Boolean), info=[b.no?'單號　'+b.no:'','日期　'+(b.date||'')].filter(Boolean);
+  for(let i=0;i<Math.max(meta.length,info.length);i++){ r=push([[0,meta[i]||'',3],[cP,info[i]||'',17]]); merges.push(`A${r}:${xlCol(cP-1)}${r}`,`${xlCol(cP)}${r}:${L}${r}`); }
+  push([],8);
+  const cl=o.client!==undefined?o.client:(b.client||'');
+  full('客戶：'+cl,15); if(b.site) full('案場：'+siteDisplayLabel(b.site),0); if(title) full('說明：'+title,0,18*lines(title,70)); if(type==='請款單'&&b.method) full('付款方式：'+b.method,0);
+  push([],8);
+  push(cols.map((c,i)=>[i,c,i>=cQ&&i<=cA?5:4]),22);
+  const r1=rows.length+1;
+  let sub=0;
+  ls.forEach((l,i)=>{ const n=rows.length+1, rm=lineRm(l), q=l.qty===null?null:docNum(l.qty), p=l.price===null?null:docNum(l.price), amt=docNum(l.amt), ok=q!==null&&p!==null&&Math.abs(q*rm*p-amt)<0.005; sub+=amt;
+    const fx=l.priceExpr?String(l.priceExpr).replace(/×/g,'*').replace(/÷/g,'/').replace(/[，,\s]/g,''):'';
+    push([[0,i+1,7],[1,l.item||'',6],[2,l.unit||'',7],[cQ,q===null?'':q,8],...(rooms?[[cR,rm,8]]:[]),[cP,p===null?'':p,9,/^[0-9+\-*/().]+$/.test(fx)?fx:''],
+      [cA,amt,10,ok?`${xlCol(cQ)}${n}*${rooms?xlCol(cR)+n+'*':''}${xlCol(cP)}${n}`:''],...(rem?[[last,l.remark||'',6]]:[])],Math.max(20,17*Math.max(lines(l.item,34),rem?lines(l.remark,20):1)));
+  });
+  const r2=rows.length, S=`ROUND(SUM(${A}${r1}:${A}${r2}),0)`, tot={};
+  const sumRow=(k,label,v,fx,g)=>{ const n=push([...(k?[[cA-2,label,g?13:11],[cA-1,'',g?13:11],[cA,v,g?14:12,fx]]:[])],g?24:20); merges.push(`${xlCol(cA-2)}${n}:${xlCol(cA-1)}${n}`); tot[k]=n; return n; };
+  const chk=docCalc({lines:ls.map(l=>({qty:1,rooms:1,price:l.amt})),taxMode:b.taxMode,taxPct:b.taxPct}), same=chk.net===Math.round(t.net)&&chk.total===Math.round(t.total); // 公式算出來要跟 PDF 一樣才放公式
+  const net=Math.round(t.net), tax=Math.round(t.tax), total=Math.round(t.total), pc=docNum(b.taxPct), n0=rows.length+1;
+  if(isTaxed(b)){
+    sumRow('net','未稅小計',net,same?(inc?`ROUND(${A}${n0+2}/(1+${pc}%),0)`:S):'');
+    sumRow('tax',`營業稅 ${pc}%`,tax,same?(inc?`${A}${n0+2}-${A}${n0}`:`ROUND(${A}${n0}*${pc}%,0)`):'');
+    sumRow('total','總計（含稅）',total,same?(inc?S:`${A}${n0}+${A}${n0+1}`):'',true);
+  } else sumRow('total','總計'+(b.taxMode==='none'?'（未稅）':''),total,same?S:'',true);
+  if(o.whPct>0){ const wh=Math.round(o.amt*o.whPct/100); sumRow('wh',`代扣所得稅 ${o.whPct}%`,-wh); sumRow('pay','本期實付',total-wh,`${A}${tot.total}+${A}${tot.wh}`,true); }
+  push([],10);
+  const bank=[co.bankName,co.bankBranch].filter(Boolean).join(' ');
+  if(bank||co.bankAcctName||co.bankAcctNo){ full('匯款資訊',15); if(bank) full('銀行：'+bank,0); if(co.bankAcctName) full('戶名：'+co.bankAcctName,0); if(co.bankAcctNo) full('帳號：'+co.bankAcctNo,0); push([],10); }
+  if(own&&rk) full('備註：'+rk,0,18*lines('備註：'+rk,70));
+  if(type==='報價單'&&docNum(b.validDays)>0) full(`本報價自開單日起有效 ${docNum(b.validDays)} 天。`,0);
+  // 簽章欄：跟 PDF 同樣的欄位名稱，留白給人簽
+  let labels=['客戶簽章',(co.name||'')+'　（簽章）'];
+  if(o.sign){ const x=new DOMParser().parseFromString(o.sign,'text/html'); labels=[...x.querySelectorAll('.siglabel')].map(e=>[...e.childNodes].map(n=>n.textContent.trim()).filter(Boolean).join('\n')); }
+  push([],44);
+  const seg=labels.length>=3?[[0,1],[2,cP-1],[cP,last]]:[[0,1],[cP,last]];
+  r=push(labels.slice(0,3).flatMap((v,i)=>{ const a=[]; for(let c=seg[i][0];c<=seg[i][1];c++) a.push([c,c===seg[i][0]?v:'',16]); return a; }),34);
+  labels.slice(0,3).forEach((v,i)=>{ if(seg[i][1]>seg[i][0]) merges.push(`${xlCol(seg[i][0])}${r}:${xlCol(seg[i][1])}${r}`); });
+  return {cols:[5,38,8,10,...(rooms?[8]:[]),13,15,...(rem?[22]:[])],rows,merges,b,t:{net,tax,total},ref:k=>`${A}${tot[k]||tot.total}`};
+}
+// 多張 → 第一頁總表，後面一張一頁
+function xlSummary(list){
+  const co=issuerOf(list[0].b), anyTax=list.some(s=>isTaxed(s.b)), rows=[], merges=[], cols=['#','單號','日期','案場','說明',...(anyTax?['未稅','稅額','含稅總計']:['金額'])], n1=5, L=xlCol(cols.length-1);
+  const kinds=[...new Set(list.map(s=>s.b.docType||'請款單'))];
+  rows.push({h:30,c:[[0,`${co.name||''}　${kinds.length===1?kinds[0]:'單據'}總表`,1]]},{c:[[0,`共 ${list.length} 張`,3]]},{h:22,c:cols.map((c,i)=>[i,c,i>=n1?5:4])});
+  merges.push(`A1:${L}1`,`A2:${L}2`);
+  const q=s=>`'${s.name.replace(/'/g,"''")}'!`;
+  list.forEach((s,i)=>rows.push({h:22,c:[[0,i+1,7],[1,s.b.no||'',6],[2,s.b.date||'',7],[3,s.b.site?siteDisplayLabel(s.b.site):'',6],[4,s.b.note||'',6],...(anyTax?[[5,s.t.net,10,q(s)+s.ref('net')],[6,s.t.tax,10,isTaxed(s.b)?q(s)+s.ref('tax'):''],[7,s.t.total,10,q(s)+s.ref('total')]]:[[5,s.t.total,10,q(s)+s.ref('total')]])]}));
+  const a=4, z=3+list.length, sum=k=>list.reduce((x,s)=>x+s.t[k],0), keys=anyTax?['net','tax','total']:['total'];
+  rows.push({h:24,c:[[0,'合計',13],[1,'',13],[2,'',13],[3,'',13],[4,'',13],...keys.map((k,i)=>[5+i,sum(k),14,`SUM(${xlCol(5+i)}${a}:${xlCol(5+i)}${z})`])]}); merges.push(`A${z+1}:E${z+1}`);
+  return {name:'總表',cols:[5,18,12,24,34,...keys.map(()=>14)],rows,merges};
+}
+function docsXlsx(pairs){
+  const used=new Set(['總表']), list=pairs.map(([b,o],i)=>{ const s=docXlSheet(b,o); let n=String(b.no||`${i+1} ${b.note||b.docType||'單據'}`).replace(/[\[\]:*?\/\\']/g,' ').trim().slice(0,28)||('單據'+(i+1)), k=n, j=2; while(used.has(k)) k=n+' '+j++; used.add(k); s.name=k; return s; });
+  return buildXlsx(list.length>1?[xlSummary(list),...list]:list);
+}
+async function giveFile(blob,name){
+  const f=new File([blob],name,{type:blob.type});
+  if((navigator.maxTouchPoints||0)>0&&/iPhone|iPad|Android|Macintosh/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[f]})){
+    try{ await navigator.share({files:[f]}); return; }catch(e){ if(e&&e.name==='AbortError') return; } // 手機、平板直接跳分享，可以傳 LINE 或存檔案
+  }
+  if(/Line\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(navigator.userAgent)) alert('從 LINE 裡面打開的網頁通常不能下載檔案。\n\n如果沒有反應，請改用 Safari 或 Chrome 開這個網站再按一次。');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+}
+function exportDocsXlsx(ids,name){
+  const bills=ids.map(i=>state.billings.find(x=>x.id===i)||(state.quotes||[]).find(x=>x.id===i)).filter(Boolean); if(!bills.length) return;
+  if(typeof isFullyAllocated==='function'){ const dark=bills.filter(b=>b.docType!=='報價單'&&isFullyAllocated(b)); if(dark.length&&!confirm(`裡面有 ${dark.length} 張是已經分攤掉的內帳單，業主不應該看到：\n${dark.map(b=>'・'+(b.note||b.no||'')).join('\n')}\n\n還是要匯出嗎？`)) return; }
+  _docCap=[]; let pairs; try{ bills.forEach(b=>b.docType==='報價單'?docSheetHtml(b):docHtmlOf(b.id)); pairs=_docCap; } finally{ _docCap=null; }
+  giveFile(docsXlsx(pairs),(name||docFileNameOf(bills))+'.xlsx');
+}
+// 匯出預覽上方加「匯出 Excel」
+function addXlsxBtn(ids,internal){
+  const t=document.querySelector('#print-overlay #po-tab'); if(!t||!ids||!ids.length) return;
+  t.insertAdjacentHTML('beforebegin','<button class="btn" id="po-xlsx" style="background:#15803d;color:#fff">'+(internal?'Excel（給業主）':'匯出 Excel')+'</button>');
+  document.getElementById('po-xlsx').onclick=()=>exportDocsXlsx(ids);
+}
+const docHtmlOf=id=>buildBillingDocHTML(id), docFileNameOf=bs=>pdfName(bs[0].docType==='報價單'?quoteName(bs[0]):billPdfName(bs.map(b=>b.id)));
+const quoteName=q=>[mdOf(q.date),'報價單',q.client,q.site||String(q.note||'').slice(0,20)].filter(Boolean).join(' ');
 function printQuote(id){
   const q=(state.quotes||[]).find(x=>x.id===id); if(!q) return;
-  showDocSheet([mdOf(q.date),'報價單',q.client,q.site||String(q.note||'').slice(0,20)].filter(Boolean).join(' '),docSheetHtml(q));
+  showDocSheet(quoteName(q),docSheetHtml(q)); addXlsxBtn([id]);
 }
 const DOC_PREF_KEY='pm2_bill_pref';
 function docGo(kind){ state.tab=kind==='報價單'?'billingQuote':kind==='追加單'?'billingAdd':'billingReq'; }
@@ -3197,6 +3337,7 @@ function printBillingDoc(id){
   printHTML(billPdfName([id]), `<div data-docfit="1">${html}</div>`);
   const ov=document.getElementById('print-overlay');
   if(ov){ smartFitBillingPhotos(ov); trimOverlaySignatures(ov); }
+  addXlsxBtn([id]);
 }
 function printBillingDocs(ids){
   const pages=ids.map((id,i)=>`<div data-docfit="1" ${i?'style="page-break-before:always;padding-top:12mm"':''}>${buildBillingDocHTML(id)}</div>`).join('');
@@ -3204,6 +3345,7 @@ function printBillingDocs(ids){
   printHTML(billPdfName(ids), pages);
   const ov=document.getElementById('print-overlay');
   if(ov){ smartFitBillingPhotos(ov); trimOverlaySignatures(ov); }
+  addXlsxBtn(ids);
 }
 function printMeasurementsPDF(ids){
   const idSet=new Set(ids||[]);
