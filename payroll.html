@@ -602,7 +602,7 @@ const FS_ROOT = 'https://firestore.googleapis.com/v1/projects/'+FS_PROJECT+'/dat
 const FS_DOC_BASE = FS_ROOT+'payroll/';
 const FS_SIG_BASE = FS_ROOT+'payrollSignatures/';
 const FS_REST_URL = FS_DOC_BASE+'main?key='+FS_KEY;
-const APP_VERSION = 'v2026.12.30a-excel';
+const APP_VERSION = 'v2027.01.02a-merge';
 let state = { employees:[], sites:[], attendance:[], adjustments:[], loans:[], tools:[], locations:[], assets:[], advances:[], accounts:[], ledger:[], deals:[], billings:[], quotes:[], measurements:[], contracts:{}, costs:[], textMemory:{clients:[],companies:[]}, parkAccId:'', oweBonus:{}, minFund:'', fundA:'', fundB:'', pyAuto:'', pySiteMap:{}, pyRevive:[], shareholderTx:[], myCompanies:[], payrollSnapshots:[], yearIncomeAdj:[], deletedIds:[], resurrected:{ids:[],at:0}, tab:'dash' };
 let cloudStatus='連線中…';
 let localDirty=false, lastCloudTs=0;
@@ -5354,6 +5354,7 @@ function bind(){
     }
     openFullscreenSign(url=>{ saveSig(key,url); saveData(); pushCloud(); render(); }, '所長簽名');
   });
+  document.querySelectorAll('[data-mergeone]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const card=b.closest('.card'); openMergeDlg(b.dataset.mergeone,b.dataset.kind,card?[...card.querySelectorAll('[data-billcheck]:checked')].map(c=>c.dataset.billcheck):[]); });
   document.querySelectorAll('[data-site-printall]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();
     const site=b.dataset.sitePrintall;
@@ -6571,22 +6572,23 @@ function docSheetData(b,o){
     :[{item:b.note||type,unit:b.unit||(known?'式':''),qty:known?docNum(b.qty):null,rooms:docNum(b.rooms)||1,price:known?docNum(b.unitPrice):null,priceExpr:b.priceExpr||'',amt:disp,remark:rk}];
   const rooms=ls.some(l=>lineRm(l)>1), rem=ls.some(l=>String(l.remark||'').trim()), tl=inc?'（含稅）':'';
   const title=own&&!b.noteAuto&&!o.collapse&&b.note&&!(b.lines.length===1&&b.lines[0].item===b.note)?b.note:'';
-  return {type,co,t,inc,br,disp,own,rk,ls,rooms,rem,tl,title};
+  const xc=b.merged?[['日期','date'],...(ls.some(l=>l.no)?[['單號','no']]:[])]:[]; // 合併單才有的欄
+  return {type,co,t,inc,br,disp,own,rk,ls,rooms,rem,tl,title,xc};
 }
 function docSheetHtml(b,o){
   o=o||{};
   if(_docCap) _docCap.push([b,o]);
-  const {type,co,t,br,own,rk,ls,rooms,rem,tl,title}=docSheetData(b,o);
+  const {type,co,t,br,own,rk,ls,rooms,rem,tl,title,xc}=docSheetData(b,o);
   return `<div class="billdoc">
     <div class="dh">
       <div><div class="dh-co">${esc(co.name||'')}</div>
         <div class="dh-meta">${[co.taxId?'統一編號 '+esc(co.taxId):'',esc(co.addr||''),co.tel?'電話 '+esc(co.tel):''].filter(Boolean).join('<br>')}</div></div>
       <div><div class="dh-title">${esc(type)}</div>${o.badge||''}
-        <table class="dh-info">${b.no?`<tr><td>單號</td><td>${esc(b.no)}</td></tr>`:''}<tr><td>日期</td><td>${esc(b.date||'')}</td></tr></table></div>
+        <table class="dh-info">${b.no?`<tr><td>單號</td><td>${esc(b.no)}</td></tr>`:''}<tr><td>日期</td><td>${esc(b.date||'')}</td></tr>${b.merged?`<tr><td>張數</td><td>${b.merged} 張合併</td></tr>`:''}</table></div>
     </div>
     <div class="party"><div><span class="lbl">客戶</span><b>${esc(o.client!==undefined?o.client:(b.client||''))}</b></div>${b.site?`<div><span class="lbl">案場</span>${esc(siteDisplayLabel(b.site))}</div>`:''}${title?`<div><span class="lbl">說明</span>${esc(title)}</div>`:''}${type==='請款單'&&b.method?`<div><span class="lbl">付款方式</span>${esc(b.method)}</div>`:''}</div>
-    <table class="items"><thead><tr><th class="c-no">#</th><th>品項</th><th class="c-unit">單位</th><th class="num">數量</th>${rooms?'<th class="num">間數</th>':''}<th class="num">單價${tl}</th><th class="num">小計${tl}</th>${rem?'<th>備註</th>':''}</tr></thead><tbody>
-      ${ls.map((l,i)=>`<tr><td class="c-no">${i+1}</td><td>${esc(l.item||'')}</td><td class="c-unit">${esc(l.unit||'')}</td><td class="num">${l.qty===null?'—':docNum(l.qty).toLocaleString('en-US')}</td>${rooms?`<td class="num">${lineRm(l)>1?lineRm(l)+' 間':'—'}</td>`:''}<td class="num">${l.price===null?'—':docPrice(l.price)}${l.priceExpr?`<div style="font-size:10.5px;color:#9ca3af">${esc(l.priceExpr)}</div>`:''}</td><td class="num">${money(l.amt)}</td>${rem?`<td style="font-size:11.5px;color:#4b5563">${br(l.remark||'')}</td>`:''}</tr>`).join('')}
+    <table class="items"><thead><tr><th class="c-no">#</th>${xc.map(c=>`<th style="white-space:nowrap">${c[0]}</th>`).join('')}<th>品項</th><th class="c-unit">單位</th><th class="num">數量</th>${rooms?'<th class="num">間數</th>':''}<th class="num">單價${tl}</th><th class="num">小計${tl}</th>${rem?'<th>備註</th>':''}</tr></thead><tbody>
+      ${ls.map((l,i)=>`<tr><td class="c-no">${i+1}</td>${xc.map(c=>`<td style="white-space:nowrap;font-size:11.5px;color:#4b5563">${esc(l[c[1]]||'')}</td>`).join('')}<td>${esc(l.item||'')}</td><td class="c-unit">${esc(l.unit||'')}</td><td class="num">${l.qty===null?'—':docNum(l.qty).toLocaleString('en-US')}</td>${rooms?`<td class="num">${lineRm(l)>1?lineRm(l)+' 間':'—'}</td>`:''}<td class="num">${l.price===null?'—':docPrice(l.price)}${l.priceExpr?`<div style="font-size:10.5px;color:#9ca3af">${esc(l.priceExpr)}</div>`:''}</td><td class="num">${money(l.amt)}</td>${rem?`<td style="font-size:11.5px;color:#4b5563">${br(l.remark||'')}</td>`:''}</tr>`).join('')}
     </tbody></table>
     <div class="sumwrap"><table class="sum">${docTotalRows(b.taxMode||'',docNum(b.taxPct),t)}${o.rowsAfter?o.rowsAfter(t):''}</table></div>
     ${docBankHtml(co)}
@@ -6645,14 +6647,14 @@ function buildXlsx(sheets){
 // 一張單 → 一個工作表
 function docXlSheet(b,o){
   o=o||{};
-  const D=docSheetData(b,o), {type,co,t,inc,ls,rooms,rem,title,rk,own,tl}=D, rows=[], merges=[];
-  const cols=['#','品項','單位','數量',...(rooms?['間數']:[]),'單價'+tl,'小計'+tl,...(rem?['備註']:[])];
-  const cQ=3, cR=rooms?4:-1, cP=rooms?5:4, cA=cP+1, last=cols.length-1, L=xlCol(last), A=xlCol(cA);
+  const D=docSheetData(b,o), {type,co,t,inc,ls,rooms,rem,title,rk,own,tl,xc}=D, K=xc.length, rows=[], merges=[];
+  const cols=['#',...xc.map(c=>c[0]),'品項','單位','數量',...(rooms?['間數']:[]),'單價'+tl,'小計'+tl,...(rem?['備註']:[])];
+  const cQ=3+K, cR=rooms?4+K:-1, cP=(rooms?5:4)+K, cA=cP+1, last=cols.length-1, L=xlCol(last), A=xlCol(cA);
   const push=(c,h)=>{ rows.push({c,h}); return rows.length; };
   const full=(v,st,h)=>{ const r=push([[0,v,st]],h); merges.push(`A${r}:${L}${r}`); return r; };
   const lines=(s,w)=>String(s||'').split('\n').reduce((n,x)=>n+Math.max(1,Math.ceil([...x].reduce((k,ch)=>k+(ch.charCodeAt(0)>255?2:1),0)/w)),0);
   let r=push([[0,co.name||'',1],[cP,type,2]],30); merges.push(`A${r}:${xlCol(cP-1)}${r}`,`${xlCol(cP)}${r}:${L}${r}`);
-  const meta=[co.taxId?'統一編號 '+co.taxId:'',co.addr||'',co.tel?'電話 '+co.tel:''].filter(Boolean), info=[b.no?'單號　'+b.no:'','日期　'+(b.date||'')].filter(Boolean);
+  const meta=[co.taxId?'統一編號 '+co.taxId:'',co.addr||'',co.tel?'電話 '+co.tel:''].filter(Boolean), info=[b.no?'單號　'+b.no:'','日期　'+(b.date||''),b.merged?`共 ${b.merged} 張合併`:''].filter(Boolean);
   for(let i=0;i<Math.max(meta.length,info.length);i++){ r=push([[0,meta[i]||'',3],[cP,info[i]||'',17]]); merges.push(`A${r}:${xlCol(cP-1)}${r}`,`${xlCol(cP)}${r}:${L}${r}`); }
   push([],8);
   const cl=o.client!==undefined?o.client:(b.client||'');
@@ -6663,7 +6665,7 @@ function docXlSheet(b,o){
   let sub=0;
   ls.forEach((l,i)=>{ const n=rows.length+1, rm=lineRm(l), q=l.qty===null?null:docNum(l.qty), p=l.price===null?null:docNum(l.price), amt=docNum(l.amt), ok=q!==null&&p!==null&&Math.abs(q*rm*p-amt)<0.005; sub+=amt;
     const fx=l.priceExpr?String(l.priceExpr).replace(/×/g,'*').replace(/÷/g,'/').replace(/[，,\s]/g,''):'';
-    push([[0,i+1,7],[1,l.item||'',6],[2,l.unit||'',7],[cQ,q===null?'':q,8],...(rooms?[[cR,rm,8]]:[]),[cP,p===null?'':p,9,/^[0-9+\-*/().]+$/.test(fx)?fx:''],
+    push([[0,i+1,7],...xc.map((c,j)=>[1+j,l[c[1]]||'',7]),[1+K,l.item||'',6],[2+K,l.unit||'',7],[cQ,q===null?'':q,8],...(rooms?[[cR,rm,8]]:[]),[cP,p===null?'':p,9,/^[0-9+\-*/().]+$/.test(fx)?fx:''],
       [cA,amt,10,ok?`${xlCol(cQ)}${n}*${rooms?xlCol(cR)+n+'*':''}${xlCol(cP)}${n}`:''],...(rem?[[last,l.remark||'',6]]:[])],Math.max(20,17*Math.max(lines(l.item,34),rem?lines(l.remark,20):1)));
   });
   const r2=rows.length, S=`ROUND(SUM(${A}${r1}:${A}${r2}),0)`, tot={};
@@ -6685,10 +6687,10 @@ function docXlSheet(b,o){
   let labels=['客戶簽章',(co.name||'')+'　（簽章）'];
   if(o.sign){ const x=new DOMParser().parseFromString(o.sign,'text/html'); labels=[...x.querySelectorAll('.siglabel')].map(e=>[...e.childNodes].map(n=>n.textContent.trim()).filter(Boolean).join('\n')); }
   push([],44);
-  const seg=labels.length>=3?[[0,1],[2,cP-1],[cP,last]]:[[0,1],[cP,last]];
+  const seg=labels.length>=3?[[0,1+K],[2+K,cP-1],[cP,last]]:[[0,1+K],[cP,last]];
   r=push(labels.slice(0,3).flatMap((v,i)=>{ const a=[]; for(let c=seg[i][0];c<=seg[i][1];c++) a.push([c,c===seg[i][0]?v:'',16]); return a; }),34);
   labels.slice(0,3).forEach((v,i)=>{ if(seg[i][1]>seg[i][0]) merges.push(`${xlCol(seg[i][0])}${r}:${xlCol(seg[i][1])}${r}`); });
-  return {cols:[5,38,8,10,...(rooms?[8]:[]),13,15,...(rem?[22]:[])],rows,merges,b,t:{net,tax,total},ref:k=>`${A}${tot[k]||tot.total}`};
+  return {cols:[5,...xc.map(c=>c[1]==='no'?17:12),38,8,10,...(rooms?[8]:[]),13,15,...(rem?[22]:[])],rows,merges,b,t:{net,tax,total},ref:k=>`${A}${tot[k]||tot.total}`};
 }
 // 多張 → 第一頁總表，後面一張一頁
 function xlSummary(list){
@@ -6703,7 +6705,7 @@ function xlSummary(list){
   return {name:'總表',cols:[5,18,12,24,34,...keys.map(()=>14)],rows,merges};
 }
 function docsXlsx(pairs){
-  const used=new Set(['總表']), list=pairs.map(([b,o],i)=>{ const s=docXlSheet(b,o); let n=String(b.no||`${i+1} ${b.note||b.docType||'單據'}`).replace(/[\[\]:*?\/\\']/g,' ').trim().slice(0,28)||('單據'+(i+1)), k=n, j=2; while(used.has(k)) k=n+' '+j++; used.add(k); s.name=k; return s; });
+  const used=new Set(['總表']), list=pairs.map(([b,o],i)=>{ const s=docXlSheet(b,o); let n=String(b.xlName||b.no||`${i+1} ${b.note||b.docType||'單據'}`).replace(/[\[\]:*?\/\\']/g,' ').trim().slice(0,28)||('單據'+(i+1)), k=n, j=2; while(used.has(k)) k=n+' '+j++; used.add(k); s.name=k; return s; });
   return buildXlsx(list.length>1?[xlSummary(list),...list]:list);
 }
 async function giveFile(blob,name){
@@ -6719,6 +6721,79 @@ function exportDocsXlsx(ids,name){
   if(typeof isFullyAllocated==='function'){ const dark=bills.filter(b=>b.docType!=='報價單'&&isFullyAllocated(b)); if(dark.length&&!confirm(`裡面有 ${dark.length} 張是已經分攤掉的內帳單，業主不應該看到：\n${dark.map(b=>'・'+(b.note||b.no||'')).join('\n')}\n\n還是要匯出嗎？`)) return; }
   _docCap=[]; let pairs; try{ bills.forEach(b=>b.docType==='報價單'?docSheetHtml(b):docHtmlOf(b.id)); pairs=_docCap; } finally{ _docCap=null; }
   giveFile(docsXlsx(pairs),(name||docFileNameOf(bills))+'.xlsx');
+}
+// ================= 好幾張單合併成一頁（PDF／Excel）=================
+// 只影響匯出：不存檔、不改原本的單。內帳已分攤掉的單不列（金額已經算在別張）
+function mergeCands(site,kind){
+  const all=state.billings.filter(b=>(b.docType||'請款單')===kind&&parentSiteName(b.site)===site&&!splitSiteValue(b.site).sub&&!isOutsourcedBill(b)).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||String(a.no||'').localeCompare(String(b.no||'')));
+  const ok=all.filter(b=>!b.mergedInto&&!isFullyAllocated(b)&&billingAmount(b)!==0); return {ok,hidden:all.length-ok.length};
+}
+const uniq=a=>[...new Set(a)];
+const mergeTaxKey=b=>isTaxed(b)?b.taxMode+'|'+docNum(b.taxPct):(b.taxMode||'');
+// bills → 一張虛擬的合併單；tax：{mode,pct}，稅別都一樣時不用給
+function mergedDoc(bills,opt){
+  opt=opt||{};
+  _docCap=[]; let pairs; try{ bills.forEach(b=>billingDocInner(b.id)); pairs=_docCap; } finally{ _docCap=null; }
+  const same=new Set(bills.map(mergeTaxKey)).size===1, mode=same?(bills[0].taxMode||''):opt.mode, pct=same?docNum(bills[0].taxPct):docNum(opt.pct);
+  const lines=[], notes=[], photos=[];
+  pairs.forEach(([b,o])=>{ const D=docSheetData(b,o), k=!same&&D.inc?1+taxRate(b):1; // 稅別不同時，含稅單價先換回未稅
+    D.ls.forEach(l=>{ const noQ=l.qty===null||l.price===null, q=noQ?1:docNum(l.qty), rm=noQ?1:lineRm(l), p=noQ?docNum(l.amt):docNum(l.price);
+      lines.push({date:b.date||'',no:b.no||'',item:l.item,unit:l.unit||'式',qty:q,rooms:rm,price:p/k,priceExpr:k===1&&!noQ?(l.priceExpr||''):'',remark:l.remark||''}); });
+    const n=[D.title,D.own?D.rk:''].filter(Boolean).join('；'); if(n) notes.push(`${b.no||b.date||''}：${n}`);
+    if((billingPhotos[b.id]||[]).length&&o.middle) photos.push(`<div style="font-size:12px;color:#4b5563;margin-top:10px">${esc([b.no,b.date,b.note].filter(Boolean).join('　'))}</div>${o.middle}`); });
+  const m={id:'_merged',docType:bills[0].docType||'請款單',merged:bills.length,date:opt.date||localISODate(),site:bills[0].site,issuerId:opt.issuerId||bills[0].issuerId,taxMode:mode,taxPct:pct,lines,noteAuto:true,remark:notes.join('\n'),xlName:'合併明細'};
+  const net=docCalc(m).net; Object.assign(m,{qty:1,unit:'式',unitPrice:net,amount:net});
+  const ms=uniq(bills.map(b=>b.method||'')); if(ms.length===1) m.method=ms[0];
+  const x=new DOMParser().parseFromString(pairs[0][1].sign||'','text/html'); x.querySelectorAll('img').forEach(i=>i.remove()); // 合併單要重新簽，不帶舊簽名
+  return [m,{amt:net,client:uniq(pairs.map(([b,o])=>o.client||'').filter(Boolean)).join('、'),sign:x.body.innerHTML,middle:opt.photos?photos.join(''):''}];
+}
+const mergedName=m=>[mdOf(m.date),m.docType,siteDisplayLabel(m.site),`合併${m.merged}張`].join(' ');
+function printMergedDoc(m,o){
+  showDocSheet(mergedName(m),docSheetHtml(m,o)); const ov=document.getElementById('print-overlay');
+  document.querySelector('#print-overlay #po-tab').insertAdjacentHTML('beforebegin','<button class="btn" id="po-xlsx" style="background:#15803d;color:#fff">匯出 Excel</button>');
+  document.getElementById('po-xlsx').onclick=()=>mergedXlsx(m,o); return ov;
+}
+const mergedXlsx=(m,o)=>giveFile(docsXlsx([[m,o]]),safeFileName(mergedName(m))+'.xlsx');
+function openMergeDlg(site,kind,checked){
+  const {ok,hidden}=mergeCands(site,kind), pre=new Set(checked||[]), any=ok.some(b=>pre.has(b.id)), sel=new Set(ok.filter(b=>!any||pre.has(b.id)).map(b=>b.id));
+  if(ok.length<2){ alert(`這個案場可以合併的${kind}不到 2 張，直接按那張單的匯出就可以了。`); return; }
+  const st={mode:null,pct:5,issuerId:'',photos:false,date:localISODate()}; const tx=ok.find(isTaxed); if(tx) st.pct=docNum(tx.taxPct);
+  const ov=document.createElement('div'); ov.id='merge-dlg'; ov.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:14px';
+  const old=document.getElementById('merge-dlg'); if(old) old.remove(); document.body.appendChild(ov);
+  const pick=()=>ok.filter(b=>sel.has(b.id));
+  const draw=()=>{
+    const bs=pick(), mixed=new Set(bs.map(mergeTaxKey)).size>1, cos=uniq(bs.map(b=>issuerOf(b).id)), ph=bs.some(b=>(billingPhotos[b.id]||[]).length), sc=(ov.querySelector('[data-scroll]')||{}).scrollTop||0;
+    if(cos.length<2) st.issuerId=''; else if(!cos.includes(st.issuerId)) st.issuerId=cos[0];
+    let tot=''; if(bs.length&&(!mixed||st.mode)){ const t=docCalc(mergedDoc(bs,st)[0]), md=mixed?st.mode:bs[0].taxMode; tot=md==='exclusive'||md==='inclusive'?`未稅 ${money(t.net)}＋稅 ${money(t.tax)}＝<b style="font-size:18px">含稅 ${money(t.total)}</b>`:`<b style="font-size:18px">合計${md==='none'?'（未稅）':''} ${money(t.net)}</b>`; }
+    const rad=(v,t)=>`<label style="display:flex;gap:8px;align-items:center;padding:5px 0;cursor:pointer"><input type="radio" name="mg-tax" value="${v}" ${st.mode===v?'checked':''} style="width:18px;height:18px">${t}</label>`;
+    ov.innerHTML=`<div style="background:#fff;border-radius:16px;width:100%;max-width:560px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden">
+      <div style="padding:16px 18px 8px"><div style="font-size:16px;font-weight:700">${esc(siteDisplayLabel(site))}　${kind}合併成一頁</div><p class="sub" style="margin:4px 0 0">勾選要放進同一頁的單。只影響匯出，原本的單不會變。</p></div>
+      <div data-scroll style="overflow:auto;padding:0 18px;flex:1">
+        ${ok.map(b=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);cursor:pointer"><input type="checkbox" data-mg="${b.id}" ${sel.has(b.id)?'checked':''} style="width:20px;height:20px;min-width:20px;margin-top:1px"><span style="flex:1;min-width:0"><b>${money(billingAmount(b))}</b>　<span style="font-size:12px;color:var(--muted)">${esc(b.date||'')}　${esc(b.no||'')}${b.settled?'　已收款':''}</span><br><span style="font-size:13px">${esc(b.note||'（沒填說明）')}</span>　<span style="font-size:12px;color:var(--muted)">${isTaxed(b)?'含稅 '+money(billGross(b)):b.taxMode==='none'?'未稅':'沒標稅別'}</span></span></label>`).join('')}
+        ${hidden?`<p class="sub" style="margin:8px 0;color:#9a5b1a">另外有 ${hidden} 張沒列出來：已分攤到別張的內帳單，或金額是 0 的單。</p>`:''}
+      </div>
+      <div style="padding:10px 18px 16px;border-top:1px solid var(--line2)">
+        ${mixed?`<div style="background:#fff7ed;border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:13.5px"><b>這幾張的稅別不一樣，這次整張要用哪一種？</b>${rad('none','未稅（單子上標「未稅」）')}${rad('exclusive',`含稅，另外加 <input type="number" id="mg-pct" value="${st.pct}" min="0" step="0.5" style="width:64px;height:32px;padding:0 8px"> %`)}</div>`:''}
+        <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:13.5px"><label>日期 <input type="date" id="mg-date" value="${esc(st.date)}" style="height:34px;padding:0 8px"></label>
+          ${cos.length>1?`<label>抬頭 <select id="mg-co" style="height:34px">${cos.map(c=>{ const k=myCompanyList().find(x=>x.id===c)||{}; return `<option value="${esc(c)}" ${c===st.issuerId?'selected':''}>${esc(k.name||'')}</option>`; }).join('')}</select></label>`:''}
+          ${ph?`<label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="mg-ph" ${st.photos?'checked':''} style="width:18px;height:18px">PDF 附上施作照片</label>`:''}</div>
+        <div style="margin:10px 0;text-align:right">已選 ${bs.length} 張　${tot}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="act" id="mg-x" style="height:40px;padding:0 16px">取消</button><button class="btn" id="mg-pdf">預覽 / 匯出 PDF</button><button class="btn" id="mg-xls" style="background:#15803d;color:#fff">匯出 Excel</button></div>
+      </div></div>`;
+    const $=i=>ov.querySelector('#'+i); ov.querySelector('[data-scroll]').scrollTop=sc;
+    ov.querySelectorAll('[data-mg]').forEach(c=>c.onchange=()=>{ c.checked?sel.add(c.dataset.mg):sel.delete(c.dataset.mg); draw(); });
+    ov.querySelectorAll('[name=mg-tax]').forEach(r=>r.onchange=()=>{ st.mode=r.value; draw(); });
+    if($('mg-pct')) $('mg-pct').onchange=e=>{ st.pct=docNum(e.target.value); st.mode='exclusive'; draw(); };
+    $('mg-date').onchange=e=>{ st.date=e.target.value||localISODate(); };
+    if($('mg-co')) $('mg-co').onchange=e=>{ st.issuerId=e.target.value; };
+    if($('mg-ph')) $('mg-ph').onchange=e=>{ st.photos=e.target.checked; };
+    $('mg-x').onclick=()=>ov.remove();
+    const go=fn=>{ const b=pick(); if(b.length<1){ alert('請先勾選要合併的單。'); return; } if(new Set(b.map(mergeTaxKey)).size>1&&!st.mode){ alert('這幾張的稅別不一樣，請先選這次要用「未稅」還是「含稅」。'); return; } fn(...mergedDoc(b,st)); };
+    $('mg-pdf').onclick=()=>go((m,o)=>{ ov.remove(); printMergedDoc(m,o); });
+    $('mg-xls').onclick=()=>go((m,o)=>{ mergedXlsx(m,{...o,middle:''}); });
+  };
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  draw();
 }
 // 匯出預覽上方加「匯出 Excel」
 function addXlsxBtn(ids,internal){
@@ -8037,7 +8112,8 @@ function viewBillingReq(){
     return `<div class="card" style="border-left:3px solid ${siteSettled>=siteTot?'var(--accent)':'var(--line2)'}">
       <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;cursor:pointer" data-toggle-form="req-site-${siteName}">
         <div style="font-size:15px;font-weight:700;display:flex;align-items:center;gap:6px;flex-wrap:wrap">${esc(siteDisplayLabel(siteName))}${siteTypeTag(siteName)}</div>
-        <div style="display:flex;align-items:center;gap:12px">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          ${mergeCands(siteName,'請款單').ok.length>1?`<button class="act" data-mergeone="${esc(siteName)}" data-kind="請款單" style="font-size:12px;padding:0 10px;height:32px;color:#15803d;border:1px solid #15803d;border-radius:8px;font-weight:600">合併成一頁</button>`:''}
           <div style="font-size:13px;color:var(--muted)">對業主合計 <b style="color:var(--accent)">${money(siteTot)}</b>　未收款 <span style="color:var(--danger)">${money(siteTot-siteSettled)}</span>${childTot>0?`　<span style="color:#9a5b1a">子工程款 ${money(childTot)}</span>`:''}</div>
           <span style="font-size:12px;color:var(--muted)">${open?'▲':'▼'}</span>
         </div>
@@ -8258,7 +8334,8 @@ function viewBillingAdd(){
           <div style="font-size:13px;color:var(--muted)">對業主合計 <b style="color:#9a5b1a">${money(siteTot)}</b>　未收款 <span style="color:var(--danger)">${money(siteTot-siteSettled)}</span>${childTot>0?`　<span style="color:#9a5b1a">子工程款 ${money(childTot)}</span>`:''}</div>
           <span style="font-size:12px;color:var(--muted)">${open?'▲':'▼'}</span>
         </div>
-        <div style="display:flex;gap:6px;flex-shrink:0">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;max-width:100%">
+          ${mergeCands(siteName,'追加單').ok.length>1?`<button class="act" data-mergeone="${esc(siteName)}" data-kind="追加單" style="font-size:12px;padding:0 10px;height:32px;color:#15803d;border:1px solid #15803d;border-radius:8px;font-weight:600">合併成一頁</button>`:''}
           <button class="act" data-site-printall="${siteName}" style="font-size:12px;padding:0 10px;height:32px">全部列印</button>
           ${open?`<button class="act" data-site-selectall="${siteName}" style="font-size:12px;padding:0 10px;height:32px">全選</button>
           <button class="act" data-site-printsel="${siteName}" style="font-size:12px;padding:0 10px;height:32px">列印勾選</button>`:''}
